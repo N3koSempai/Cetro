@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Cetro Browser
+Comment=Navegador web minimalista
+Exec=cetro-browser %u
+Icon=dev.cetro.Browser
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;
+StartupNotify=true

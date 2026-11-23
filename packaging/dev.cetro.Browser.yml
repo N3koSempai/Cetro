@@ -1,0 +1,41 @@
+app-id: dev.cetro.Browser
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: cetro-browser
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  # WebKitGTK crea sus procesos hijos dentro de un sub-sandbox de Flatpak
+  - --talk-name=org.freedesktop.Flatpak
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+
+# WebKitGTK 6.0 (2.54.x) viene precompilado en el runtime org.gnome.Platform.
+modules:
+  # ── Cetro Browser ───────────────────────────────────────────────────────────
+  - name: cetro-browser
+    buildsystem: simple
+    build-options:
+      env:
+        CARGO_HOME: /run/build/cetro-browser/cargo
+      build-args:
+        - --share=network   # para desarrollo; para Flathub usar cargo-sources.json
+    build-commands:
+      - cargo build --release --locked
+      - install -Dm755 target/release/cetro-browser /app/bin/cetro-browser
+      - install -Dm644 packaging/dev.cetro.Browser.desktop /app/share/applications/dev.cetro.Browser.desktop
+      - install -Dm644 packaging/dev.cetro.Browser.metainfo.xml /app/share/metainfo/dev.cetro.Browser.metainfo.xml
+      - install -Dm644 packaging/dev.cetro.Browser.svg /app/share/icons/hicolor/scalable/apps/dev.cetro.Browser.svg
+    sources:
+      - type: dir
+        path: ..
+        skip: [target, .flatpak-builder, build-dir]
