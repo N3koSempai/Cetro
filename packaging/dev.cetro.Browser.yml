@@ -15,6 +15,8 @@ finish-args:
   - --device=dri
   # WebKitGTK crea sus procesos hijos dentro de un sub-sandbox de Flatpak
   - --talk-name=org.freedesktop.Flatpak
+  # Evita el bucle de WebKit con fuentes WOFF del host (ver packaging/fonts.conf)
+  - --env=FONTCONFIG_FILE=/app/etc/cetro/fonts.conf
 
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
@@ -32,6 +34,7 @@ modules:
     build-commands:
       - cargo build --release --locked
       - install -Dm755 target/release/cetro-browser /app/bin/cetro-browser
+      - install -Dm644 packaging/fonts.conf /app/etc/cetro/fonts.conf
       - install -Dm644 packaging/dev.cetro.Browser.desktop /app/share/applications/dev.cetro.Browser.desktop
       - install -Dm644 packaging/dev.cetro.Browser.metainfo.xml /app/share/metainfo/dev.cetro.Browser.metainfo.xml
       - install -Dm644 packaging/dev.cetro.Browser.svg /app/share/icons/hicolor/scalable/apps/dev.cetro.Browser.svg
