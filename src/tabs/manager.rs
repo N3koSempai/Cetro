@@ -11,6 +11,7 @@
 use super::event::{EventBus, TabEvent, TabId};
 use super::policy::{select_victims, Candidate, Policy, Pressure};
 use super::tab::{PendingSearch, Snapshot, Tab};
+use crate::ai::Action;
 use crate::search::{search_url, SearchService};
 use crate::url::{classify, is_restorable, Input};
 use adw::prelude::*;
@@ -20,8 +21,8 @@ use std::rc::{Rc, Weak};
 use std::time::Instant;
 use webkit6::prelude::*;
 use webkit6::{
-    LoadEvent, NetworkError, NetworkSession, PolicyDecisionType, PolicyError,
-    ResponsePolicyDecision, Settings, UserContentManager, WebView,
+    LoadEvent, NavigationPolicyDecision, NavigationType, NetworkError, NetworkSession,
+    PolicyDecisionType, PolicyError, ResponsePolicyDecision, Settings, UserContentManager, WebView,
 };
 
 /// Instancias distintas que se prueban como máximo en una búsqueda.
@@ -343,6 +344,7 @@ impl TabManager {
         }
         let tab = self.target_for(from);
         tab.search.replace(None);
+        tab.question.replace(text.trim().to_string());
         // La página tiene que estar cargada con su URI antes de la primera actualización.
         let wv = self.ensure_live(&tab);
         wv.load_html("", Some(AI_PAGE));
@@ -365,6 +367,61 @@ impl TabManager {
                 std::process::exit(0);
             }
         });
+    }
+
+    /// Atiende los botones de la página de IA. Solo valen un clic de la persona y desde esa página:
+    /// una web no puede dispararlos.
+    fn watch_actions(&self, wv: &WebView, tab: &Rc<Tab>) {
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
+        wv.connect_decide_policy(move |wv, decision, kind| {
+            if kind != PolicyDecisionType::NavigationAction {
+                return false;
+            }
+            let Some(action) = decision
+                .downcast_ref::<NavigationPolicyDecision>()
+                .and_then(|d| d.navigation_action())
+            else {
+                return false;
+            };
+            let Some(requested) = action
+                .request()
+                .and_then(|r| r.uri())
+                .and_then(|u| Action::from_uri(&u))
+            else {
+                return false;
+            };
+            decision.ignore();
+            let trusted = action.is_user_gesture()
+                && action.navigation_type() == NavigationType::LinkClicked
+                && wv.uri().is_some_and(|u| u == AI_PAGE);
+            if trusted {
+                let (m, t) = (m.clone(), t.clone());
+                // Fuera de la señal de WebKit antes de cargar otra página.
+                glib::idle_add_local_once(move || {
+                    if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
+                        m.run_action(&t, requested);
+                    }
+                });
+            }
+            true
+        });
+    }
+
+    fn run_action(&self, tab: &Rc<Tab>, action: Action) {
+        let question = tab.question.borrow().clone();
+        match action {
+            Action::Retry => self.submit_ai(tab, &question),
+            Action::OpenHetairos => {
+                let tab = Rc::downgrade(tab);
+                glib::spawn_future_local(async move {
+                    let Some(html) = crate::ai::open_hetairos(&question).await else { return };
+                    let wv = tab.upgrade().and_then(|t| t.webview());
+                    if let Some(wv) = wv.filter(|wv| wv.uri().is_some_and(|u| u == AI_PAGE)) {
+                        wv.load_html(&html, Some(AI_PAGE));
+                    }
+                });
+            }
+        }
     }
 
     // ── Política de descarte ────────────────────────────────────────────────────
@@ -655,6 +712,7 @@ impl TabManager {
             });
         }
         self.watch_search(&wv, tab);
+        self.watch_actions(&wv, tab);
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
             wv.connect_load_changed(|wv, ev| {

@@ -1,20 +1,11 @@
 //! De la pregunta del usuario a lo que se escribe en el buscador ("modo indio").
-//! La salida del modelo se valida; si no sirve, se recortan las palabras de relleno sin IA.
+//! La salida del modelo se valida; si no parece una búsqueda sobre la pregunta, se descarta.
 
 use crate::search::web::fold;
 
 pub const PROMPT: &str = include_str!("prompt_consulta.txt");
 const MAX_WORDS: usize = 8;
 const MAX_CHARS: usize = 100;
-
-/// Relleno que quita el respaldo sin IA (sin tildes). "más", "no" y "sin" cambian el significado.
-const STOPWORDS: &[&str] = &[
-    "a", "al", "algo", "como", "con", "cual", "cuales", "cuando", "cuanto", "cuanta", "cuantos",
-    "cuantas", "de", "del", "dime", "donde", "el", "en", "era", "eran", "es", "esta", "estan",
-    "explicame", "favor", "fue", "fueron", "hay", "hola", "la", "las", "le", "lo", "los", "me",
-    "o", "oye", "para", "por", "puedo", "que", "quien", "quienes", "quiero", "saber", "se", "ser",
-    "sobre", "son", "su", "sus", "un", "una", "unas", "unos", "y",
-];
 
 fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split_whitespace()
@@ -33,25 +24,11 @@ pub fn from_model(reply: &str, question: &str) -> Option<String> {
     if query.is_empty() || query.len() > MAX_WORDS || text.chars().count() > MAX_CHARS {
         return None;
     }
-    // Sin ninguna palabra en común, el modelo se ha ido a otra cosa (p. ej. copió un ejemplo).
+    // Si menos de la mitad de sus palabras vienen de la pregunta, el modelo se ha ido a otra cosa
+    // (la respondió o copió un ejemplo).
     let asked: Vec<String> = words(question).map(fold).collect();
-    query
-        .iter()
-        .map(|w| fold(w))
-        .any(|w| !STOPWORDS.contains(&w.as_str()) && asked.contains(&w))
-        .then_some(text)
-}
-
-/// Respaldo sin IA: la pregunta sin palabras de relleno (o entera si no queda nada).
-pub fn without_filler(question: &str) -> String {
-    let kept: Vec<&str> = words(question)
-        .filter(|w| !STOPWORDS.contains(&fold(w).as_str()))
-        .collect();
-    if kept.is_empty() {
-        question.trim().to_string()
-    } else {
-        kept.join(" ")
-    }
+    let shared = query.iter().filter(|w| asked.contains(&fold(w))).count();
+    (shared * 2 >= query.len()).then_some(text)
 }
 
 #[cfg(test)]
@@ -69,16 +46,7 @@ mod tests {
         let q = "quien fue albert einstein";
         assert_eq!(from_model("", q), None);
         assert_eq!(from_model("pintor mona lisa", q), None);
+        assert_eq!(from_model("receta pan albert", q), None);
         assert_eq!(from_model("Albert Einstein fue un físico alemán que desarrolló la teoría de la relatividad", q), None);
-    }
-
-    #[test]
-    fn respaldo_quita_el_relleno_y_conserva_lo_importante() {
-        assert_eq!(without_filler("quien fue albert einstein"), "albert einstein");
-        assert_eq!(
-            without_filler("¿Cuáles son los motores de auto más eficientes?"),
-            "motores auto más eficientes"
-        );
-        assert_eq!(without_filler("qué es"), "qué es");
     }
 }

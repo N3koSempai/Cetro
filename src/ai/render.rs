@@ -1,7 +1,7 @@
 //! Página de la respuesta. La salida del modelo y los datos de la web no son de confianza:
 //! todo se escapa y solo se genera el marcado de estas plantillas.
 
-use super::Picture;
+use super::{Action, HetairosError, Picture};
 use crate::search::web::Hit;
 use gtk::glib;
 use std::fmt::Write;
@@ -20,6 +20,12 @@ border:2px solid;border-right-color:transparent;border-radius:50%;animation:spin
 .answer figure img{width:100%;max-height:420px;object-fit:contain;border-radius:.5rem}\
 .answer figcaption{font-size:.75rem;opacity:.6}\
 .answer>div{flex:2 1 320px;min-width:0}.answer>div>:first-child{margin-top:0}\
+.card{max-width:30rem;margin:3rem auto;padding:2rem 1.5rem;text-align:center;border-radius:1rem;background:#8881}\
+.card svg{width:3rem;height:3rem;opacity:.7}.card h2{margin:.75rem 0 .25rem;font-size:1.25rem}\
+.card .note{font-size:.85rem;color:#c0392b}\
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;margin-top:1.5rem}\
+.button{padding:.55rem 1.4rem;border-radius:2rem;background:#8883;color:inherit;text-decoration:none;font-weight:600}\
+.button.main{background:#3584e4;color:#fff}.button:hover{filter:brightness(1.1)}\
 .sources li{margin-bottom:.4rem}.sources small{display:block;opacity:.6}";
 
 fn escape(s: &str) -> String {
@@ -177,6 +183,40 @@ pub fn page(question: &str, body: &str, sources: &[Hit]) -> String {
     out
 }
 
+const INSTALL_URL: &str = "https://flathub.org/es/apps/io.github.N3kosempai.hetairos-ai";
+
+const ICON: &str = "<svg viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=1.8 \
+stroke-linecap=round aria-hidden=true><circle cx=12 cy=12 r=9.5 /><path d='M12 7.5v5.5M12 16.5v.01'/></svg>";
+
+fn button(href: &str, label: &str, main: bool) -> String {
+    let class = if main { "button main" } else { "button" };
+    format!("<a class=\"{class}\" href=\"{}\">{}</a>", escape(href), escape(label))
+}
+
+/// Tarjeta para cuando no se puede usar Hetairos. `note` avisa de que una acción falló.
+pub fn problem(error: &HetairosError, note: Option<&str>) -> String {
+    let retry = |main| button(Action::Retry.uri(), "Reintentar", main);
+    let (title, text, actions) = match error {
+        HetairosError::NotFound => (
+            "No se encontró Hetairos AI",
+            "La búsqueda con IA lo necesita. Instálalo o, si ya lo tienes, ábrelo y vuelve a intentarlo.",
+            button(INSTALL_URL, "Instalar", true) + &retry(false),
+        ),
+        HetairosError::NoLicense => (
+            "Hetairos AI necesita una licencia",
+            "No tiene una licencia activa. Ábrelo para activarla y vuelve a intentarlo.",
+            button(Action::OpenHetairos.uri(), "Abrir Hetairos", true) + &retry(false),
+        ),
+        HetairosError::Other(message) => ("No se pudo usar Hetairos AI", message.as_str(), retry(true)),
+    };
+    let note = note.map_or(String::new(), |n| format!("<p class=note>{}</p>", escape(n)));
+    format!(
+        "<section class=card role=alert>{ICON}<h2>{}</h2><p>{}</p>{note}<div class=actions>{actions}</div></section>",
+        escape(title),
+        escape(text)
+    )
+}
+
 pub fn status(message: &str) -> String {
     format!("<p class=status>{}</p>", escape(message))
 }
@@ -215,6 +255,17 @@ mod tests {
         assert_eq!(html.matches("class=cite").count(), 1);
         assert!(!html.contains("[7]") && !html.contains("[9]") && !html.contains("[0]"));
         assert!(html.contains("&amp;b=&quot;2&quot;"));
+    }
+
+    #[test]
+    fn each_problem_offers_its_actions() {
+        let missing = problem(&HetairosError::NotFound, None);
+        assert!(missing.contains(INSTALL_URL) && missing.contains(Action::Retry.uri()));
+        let unpaid = problem(&HetairosError::NoLicense, Some("<b>"));
+        assert!(unpaid.contains(Action::OpenHetairos.uri()) && !unpaid.contains(INSTALL_URL));
+        assert!(unpaid.contains("&lt;b&gt;"));
+        let other = problem(&HetairosError::Other("<i>x</i>".into()), None);
+        assert!(!other.contains("<i>") && other.contains(Action::Retry.uri()));
     }
 
     #[test]

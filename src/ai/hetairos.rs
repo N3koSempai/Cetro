@@ -14,6 +14,8 @@ const INTERFACE: &str = "io.github.N3kosempai.hetairos_ai.LLM";
 /// En CPU o iGPU una respuesta puede tardar minutos.
 const COMPLETE_TIMEOUT_MS: i32 = 10 * 60 * 1000;
 const BUSY_TIMEOUT_MS: i32 = 3000;
+/// Puede incluir el arranque de la aplicación.
+const SHOW_WINDOW_TIMEOUT_MS: i32 = 60_000;
 
 thread_local! {
     static IN_USE: Cell<bool> = const { Cell::new(false) };
@@ -65,18 +67,33 @@ pub async fn is_busy() -> bool {
         .is_some_and(|(busy,)| busy)
 }
 
-fn describe(mut error: glib::Error) -> String {
+/// Qué impidió usar el modelo; cada caso tiene su pantalla.
+#[derive(Debug, PartialEq)]
+pub enum Error {
+    NotFound,
+    NoLicense,
+    Other(String),
+}
+
+fn classify(mut error: glib::Error) -> Error {
     if error.matches(gio::DBusError::ServiceUnknown) {
-        return "Hetairos AI no está disponible. Ábrelo y vuelve a intentarlo.".into();
+        return Error::NotFound;
     }
     if error.matches(gio::DBusError::AccessDenied) {
-        return "Hetairos rechazó la firma. Comprueba el reloj y que ambas apps usen la misma versión.".into();
+        // Hetairos marca así la falta de licencia; una firma mala también es `AccessDenied`.
+        return if error.message().contains("license_required") {
+            Error::NoLicense
+        } else {
+            Error::Other(
+                "Hetairos rechazó la firma. Comprueba el reloj y que ambas apps usen la misma versión.".into(),
+            )
+        };
     }
     if error.matches(gio::DBusError::NoReply) || error.matches(gio::IOErrorEnum::TimedOut) {
-        return "Hetairos no respondió a tiempo o se cerró durante la generación.".into();
+        return Error::Other("Hetairos no respondió a tiempo o se cerró durante la generación.".into());
     }
     gio::DBusError::strip_remote_error(&mut error);
-    format!("Error de Hetairos: {}", error.message())
+    Error::Other(error.message().to_string())
 }
 
 /// `Complete`: respuesta sin historial ni personaje. Se debe tener el [`Turn`].
@@ -85,15 +102,25 @@ pub async fn complete(
     system: &str,
     user: &str,
     max_tokens: u32,
-) -> Result<String, String> {
+) -> Result<String, Error> {
     // Firmar justo antes de llamar: la firma caduca a los 30 s.
     let (timestamp, signature) = dbus_auth::sign(&dbus_auth::complete_payload(system, user));
     let parameters = (system, user, max_tokens, timestamp, signature).to_variant();
     let reply = call("Complete", Some(&parameters), "(s)", COMPLETE_TIMEOUT_MS)
         .await
-        .map_err(describe)?;
+        .map_err(classify)?;
     reply
         .get::<(String,)>()
         .map(|(text,)| text)
-        .ok_or_else(|| "Hetairos devolvió una respuesta inesperada.".into())
+        .ok_or_else(|| Error::Other("Hetairos devolvió una respuesta inesperada.".into()))
+}
+
+/// Muestra la ventana de Hetairos (arrancándolo si hace falta). No requiere licencia.
+pub async fn show_window() -> Result<(), Error> {
+    let (timestamp, signature) = dbus_auth::sign("");
+    let parameters = (timestamp, signature).to_variant();
+    call("ShowWindow", Some(&parameters), "()", SHOW_WINDOW_TIMEOUT_MS)
+        .await
+        .map(|_| ())
+        .map_err(classify)
 }

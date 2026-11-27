@@ -54,6 +54,8 @@ pub struct Tab {
     content: RefCell<Content>,
     pub last_active: Cell<Instant>,
     pub search: RefCell<Option<PendingSearch>>,
+    /// Última pregunta a la IA, para poder reintentarla.
+    pub question: RefCell<String>,
 }
 
 impl Tab {
@@ -131,6 +133,7 @@ impl Tab {
             content: RefCell::new(Content::Dormant(Snapshot::default())),
             last_active: Cell::new(Instant::now()),
             search: RefCell::new(None),
+            question: RefCell::new(String::new()),
         };
         tab.set_hero(true);
         tab
