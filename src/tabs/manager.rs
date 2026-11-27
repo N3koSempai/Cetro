@@ -28,6 +28,7 @@ use webkit6::{
 const MAX_SEARCH_ATTEMPTS: usize = 3;
 /// Base de las páginas internas de estado de la búsqueda.
 const SEARCH_PAGE: &str = "cetro://search/";
+const AI_PAGE: &str = "cetro://ai/";
 
 /// Recursos compartidos por todas las pestañas. Punto de enganche para extensiones:
 /// scripts/estilos de usuario y filtros de contenido se registran en `user_content`.
@@ -336,20 +337,34 @@ impl TabManager {
         self.ensure_live(tab).load_html(&html, Some(SEARCH_PAGE));
     }
 
-    fn submit_ai(&self, from: &Rc<Tab>, text: &str) {
+    pub fn submit_ai(&self, from: &Rc<Tab>, text: &str) {
         if text.trim().is_empty() {
             return;
         }
-        // Marcador de posición hasta implementar el pipeline de IA (ver docs/arquitectura.md §4).
-        let q = glib::markup_escape_text(text);
-        let html = format!(
-            "<meta charset=utf-8><body style='font-family:sans-serif;padding:2rem'>\
-             <h2>Búsqueda con IA</h2><p>Consulta: <b>{q}</b></p>\
-             <p><i>El pipeline de IA aún no está implementado.</i></p>"
-        );
         let tab = self.target_for(from);
         tab.search.replace(None);
-        self.ensure_live(&tab).load_html(&html, Some("cetro://ai/"));
+        // La página tiene que estar cargada con su URI antes de la primera actualización.
+        let wv = self.ensure_live(&tab);
+        wv.load_html("", Some(AI_PAGE));
+        let parent = tab.root.root().and_downcast::<gtk::Window>();
+        let (search, question, tab) = (self.search.clone(), text.trim().to_string(), Rc::downgrade(&tab));
+        glib::spawn_future_local(async move {
+            // Si la pestaña se cerró, se durmió o navegó a otro sitio, no se sigue.
+            let show = move |html: &str| {
+                let wv = tab.upgrade().and_then(|t| t.webview());
+                match wv.filter(|wv| wv.uri().is_some_and(|u| u == AI_PAGE)) {
+                    Some(wv) => {
+                        wv.load_html(html, Some(AI_PAGE));
+                        true
+                    }
+                    None => false,
+                }
+            };
+            crate::ai::answer(search, question, parent, show).await;
+            if std::env::var_os("CETRO_ASK").is_some() {
+                std::process::exit(0);
+            }
+        });
     }
 
     // ── Política de descarte ────────────────────────────────────────────────────

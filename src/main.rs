@@ -1,3 +1,4 @@
+mod ai;
 mod search;
 mod selftest;
 mod tabs;
@@ -126,6 +127,12 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
     }
 
     window.present();
+
+    // Diagnóstico: `CETRO_ASK=<pregunta>` la envía a la IA, escribe las etapas en stderr y sale.
+    if let Ok(query) = std::env::var("CETRO_ASK") {
+        let home = mgr.home().clone();
+        mgr.submit_ai(&home, &query);
+    }
 
     if std::env::var_os("CETRO_SELFTEST").is_some() {
         selftest::run(mgr);

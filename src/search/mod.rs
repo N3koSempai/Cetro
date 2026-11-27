@@ -3,7 +3,9 @@
 //! Mantiene la lista (caché en disco, refresco cada 24 h, *stale-if-error*) y elige instancia,
 //! apartando temporalmente las que fallan. No depende de la UI.
 
+mod hidden;
 mod instances;
+pub mod web;
 
 use gtk::glib;
 use instances::List;
