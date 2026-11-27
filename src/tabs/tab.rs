@@ -1,5 +1,8 @@
 //! Una pestaña: su interfaz (doble input + cuerpo) y su contenido (vivo o dormido).
 //!
+//! La interfaz tiene dos modos: **hero** (pestaña vacía: inputs centrados) y **navegación**
+//! (inputs arriba y el contenido debajo). Son los mismos widgets; solo cambia su disposición.
+//!
 //! La interfaz de la pestaña (entradas, botones) existe siempre; lo caro, el `WebView`
 //! (y con él el proceso web), solo existe mientras la pestaña está `Live`.
 
@@ -8,6 +11,16 @@ use adw::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 use webkit6::{WebView, WebViewSessionState};
+
+/// Búsqueda común en curso: permite probar otra instancia si la elegida falla.
+pub struct PendingSearch {
+    pub query: String,
+    /// Instancia cargándose; `None` mientras se espera la lista.
+    pub instance: Option<String>,
+    pub tried: Vec<String>,
+    /// Distingue esta búsqueda de las que la sustituyan.
+    pub serial: u64,
+}
 
 /// Lo necesario para recrear el contenido de una pestaña dormida.
 #[derive(Default)]
@@ -31,11 +44,14 @@ pub struct Tab {
     pub back: gtk::Button,
     pub forward: gtk::Button,
     pub reload: gtk::Button,
+    inputs: adw::Clamp,
+    hero_title: gtk::Label,
     body: gtk::Box,
     placeholder: adw::StatusPage,
     pub page: RefCell<Option<adw::TabPage>>,
     content: RefCell<Content>,
     pub last_active: Cell<Instant>,
+    pub search: RefCell<Option<PendingSearch>>,
 }
 
 impl Tab {
@@ -68,13 +84,23 @@ impl Tab {
         nav_row.append(&reload);
         nav_row.append(&url_entry);
 
+        let inputs_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let hero_title = gtk::Label::builder()
+            .label("Cetro")
+            .css_classes(["title-1"])
+            .margin_bottom(24)
+            .build();
+        inputs_box.append(&hero_title);
+
         for row in [&ai_row, &nav_row] {
             row.set_margin_top(4);
             row.set_margin_bottom(2);
             row.set_margin_start(6);
             row.set_margin_end(6);
-            root.append(row);
+            inputs_box.append(row);
         }
+        let inputs = adw::Clamp::builder().child(&inputs_box).build();
+        root.append(&inputs);
 
         let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
         body.set_vexpand(true);
@@ -86,7 +112,7 @@ impl Tab {
         body.append(&placeholder);
         root.append(&body);
 
-        Self {
+        let tab = Self {
             id,
             root,
             ai_entry,
@@ -94,12 +120,32 @@ impl Tab {
             back,
             forward,
             reload,
+            inputs,
+            hero_title,
             body,
             placeholder,
             page: RefCell::new(None),
             content: RefCell::new(Content::Dormant(Snapshot::default())),
             last_active: Cell::new(Instant::now()),
+            search: RefCell::new(None),
+        };
+        tab.set_hero(true);
+        tab
+    }
+
+    /// Alterna entre el hero (inputs centrados) y la disposición de navegación.
+    fn set_hero(&self, hero: bool) {
+        // En navegación, un máximo enorme hace que el Clamp ocupe todo el ancho.
+        let (max, threshold) = if hero { (640, 560) } else { (i32::MAX, i32::MAX) };
+        self.inputs.set_maximum_size(max);
+        self.inputs.set_tightening_threshold(threshold);
+        self.inputs.set_vexpand(hero);
+        self.inputs.set_valign(if hero { gtk::Align::Center } else { gtk::Align::Fill });
+        self.hero_title.set_visible(hero);
+        for b in [&self.back, &self.forward, &self.reload] {
+            b.set_visible(!hero);
         }
+        self.body.set_visible(!hero);
     }
 
     pub fn is_live(&self) -> bool {
@@ -124,6 +170,7 @@ impl Tab {
     /// Pasa a `Live`: devuelve el snapshot previo (si lo había) y muestra el WebView.
     pub fn set_live(&self, wv: &WebView) -> Option<Snapshot> {
         wv.set_vexpand(true);
+        self.set_hero(false);
         self.body.remove(&self.placeholder);
         self.body.append(wv);
         match self.content.replace(Content::Live(wv.clone())) {
@@ -134,6 +181,7 @@ impl Tab {
 
     /// Pasa a `Dormant`: quita el WebView y suelta la última referencia → WebKit libera el proceso.
     pub fn set_dormant(&self, snap: Snapshot) {
+        self.set_hero(snap.uri.is_none() && snap.session.is_none());
         self.placeholder.set_title(if snap.title.is_empty() {
             "Nueva pestaña"
         } else {

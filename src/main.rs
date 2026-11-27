@@ -1,3 +1,4 @@
+mod search;
 mod selftest;
 mod tabs;
 mod url;
@@ -19,10 +20,18 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
     let header = adw::HeaderBar::new();
     header.pack_start(&new_tab_btn);
 
+    let mgr: Rc<TabManager> = TabManager::new(tab_view.clone());
+
+    // Sin pestañas se muestra el hero; con pestañas, la vista de pestañas y su barra.
+    let stack = gtk::Stack::new();
+    stack.add_named(&mgr.home().root, Some("home"));
+    stack.add_named(&tab_view, Some("tabs"));
+    tab_bar.set_visible(false);
+
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
     toolbar.add_top_bar(&tab_bar);
-    toolbar.set_content(Some(&tab_view));
+    toolbar.set_content(Some(&stack));
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -32,14 +41,16 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
         .content(&toolbar)
         .build();
 
-    let mgr: Rc<TabManager> = TabManager::new(tab_view.clone());
-
-    // Cerrar la ventana al cerrar la última pestaña.
     {
-        let w = window.clone();
+        let (bar, stack, m) = (tab_bar.clone(), stack.clone(), Rc::downgrade(&mgr));
         tab_view.connect_notify_local(Some("n-pages"), move |tv, _| {
-            if tv.n_pages() == 0 {
-                w.close();
+            let empty = tv.n_pages() == 0;
+            bar.set_visible(!empty);
+            stack.set_visible_child_name(if empty { "home" } else { "tabs" });
+            if empty {
+                if let Some(m) = m.upgrade() {
+                    m.home().ai_entry.grab_focus();
+                }
             }
         });
     }
@@ -55,23 +66,37 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
         add(
             "new-tab",
             Box::new(move || {
-                m.open(None, true).ai_entry.grab_focus();
+                // Sin pestañas, el hero ya es la pestaña nueva.
+                if m.tab_count() == 0 {
+                    m.home().ai_entry.grab_focus();
+                } else {
+                    m.open(None, true).ai_entry.grab_focus();
+                }
             }),
         );
     }
     {
-        let m = mgr.clone();
-        add("close-tab", Box::new(move || m.close_current()));
+        let (m, w) = (mgr.clone(), window.clone());
+        // En el hero sin pestañas, Ctrl+W cierra la ventana.
+        add(
+            "close-tab",
+            Box::new(move || {
+                if m.tab_count() == 0 {
+                    w.close();
+                } else {
+                    m.close_current();
+                }
+            }),
+        );
     }
     {
         let m = mgr.clone();
         add(
             "focus-url",
             Box::new(move || {
-                if let Some(t) = m.current_tab() {
-                    t.url_entry.grab_focus();
-                    t.url_entry.select_region(0, -1);
-                }
+                let t = m.active_view();
+                t.url_entry.grab_focus();
+                t.url_entry.select_region(0, -1);
             }),
         );
     }
@@ -80,9 +105,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
         add(
             "focus-ai",
             Box::new(move || {
-                if let Some(t) = m.current_tab() {
-                    t.ai_entry.grab_focus();
-                }
+                m.active_view().ai_entry.grab_focus();
             }),
         );
     }
@@ -93,11 +116,12 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
 
     // Pestaña inicial
     match start {
-        Some(u) => {
-            mgr.open(Some(&u), true);
+        Some(text) => {
+            let home = mgr.home().clone();
+            mgr.submit_url(&home, &text);
         }
         None => {
-            mgr.open(None, true).ai_entry.grab_focus();
+            mgr.home().ai_entry.grab_focus();
         }
     }
 
@@ -112,8 +136,7 @@ fn main() -> glib::ExitCode {
     // URL inicial: primer argumento que no sea una opción
     let start = std::env::args()
         .skip(1)
-        .find(|a| !a.starts_with('-'))
-        .map(|a| url::normalize_url(&a));
+        .find(|a| !a.starts_with('-'));
 
     let app = adw::Application::builder()
         .application_id(APP_ID)

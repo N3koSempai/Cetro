@@ -10,15 +10,24 @@
 
 use super::event::{EventBus, TabEvent, TabId};
 use super::policy::{select_victims, Candidate, Policy, Pressure};
-use super::tab::{Snapshot, Tab};
-use crate::url::{is_restorable, normalize_url};
+use super::tab::{PendingSearch, Snapshot, Tab};
+use crate::search::{search_url, SearchService};
+use crate::url::{classify, is_restorable, Input};
 use adw::prelude::*;
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Instant;
 use webkit6::prelude::*;
-use webkit6::{NetworkSession, Settings, UserContentManager, WebView};
+use webkit6::{
+    LoadEvent, NetworkError, NetworkSession, PolicyDecisionType, PolicyError,
+    ResponsePolicyDecision, Settings, UserContentManager, WebView,
+};
+
+/// Instancias distintas que se prueban como máximo en una búsqueda.
+const MAX_SEARCH_ATTEMPTS: usize = 3;
+/// Base de las páginas internas de estado de la búsqueda.
+const SEARCH_PAGE: &str = "cetro://search/";
 
 /// Recursos compartidos por todas las pestañas. Punto de enganche para extensiones:
 /// scripts/estilos de usuario y filtros de contenido se registran en `user_content`.
@@ -58,7 +67,11 @@ pub struct TabManager {
     tab_view: adw::TabView,
     shared: Shared,
     tabs: RefCell<Vec<Rc<Tab>>>,
+    /// Hero que se muestra cuando no hay pestañas. No cuenta como pestaña ni tiene `WebView`.
+    home: Rc<Tab>,
     next_id: Cell<u64>,
+    search: Rc<SearchService>,
+    search_serial: Cell<u64>,
     current: Cell<Option<TabId>>,
     policy: Policy,
     pub bus: Rc<EventBus>,
@@ -71,13 +84,17 @@ impl TabManager {
             tab_view,
             shared: Shared::new(),
             tabs: RefCell::new(Vec::new()),
+            home: Rc::new(Tab::new(TabId(0))),
             next_id: Cell::new(1),
+            search: SearchService::new(),
+            search_serial: Cell::new(0),
             current: Cell::new(None),
             policy: Policy::default(),
             bus: Rc::new(EventBus::default()),
             weak: weak.clone(),
         });
         mgr.connect_tab_view();
+        mgr.wire(&mgr.home);
         mgr.start_background_tasks();
         mgr
     }
@@ -93,6 +110,15 @@ impl TabManager {
     pub fn current_tab(&self) -> Option<Rc<Tab>> {
         let id = self.current.get()?;
         self.find(id)
+    }
+
+    pub fn home(&self) -> &Rc<Tab> {
+        &self.home
+    }
+
+    /// La interfaz visible: la pestaña actual o, sin pestañas, el hero.
+    pub fn active_view(&self) -> Rc<Tab> {
+        self.current_tab().unwrap_or_else(|| self.home.clone())
     }
 
     fn find(&self, id: TabId) -> Option<Rc<Tab>> {
@@ -192,6 +218,138 @@ impl TabManager {
         }
         self.bus.emit(TabEvent::Discarded(id));
         true
+    }
+
+    // ── Envío de los inputs ─────────────────────────────────────────────────────
+
+    /// La pestaña donde navegar al enviar desde `from`: desde el hero sin pestañas se abre una.
+    fn target_for(&self, from: &Rc<Tab>) -> Rc<Tab> {
+        if !Rc::ptr_eq(from, &self.home) {
+            return from.clone();
+        }
+        let tab = self.open(None, true);
+        tab.ai_entry.set_text(&self.home.ai_entry.text());
+        self.home.ai_entry.set_text("");
+        self.home.url_entry.set_text("");
+        tab
+    }
+
+    pub fn submit_url(&self, from: &Rc<Tab>, text: &str) {
+        if text.trim().is_empty() {
+            return;
+        }
+        let input = classify(text);
+        let tab = self.target_for(from);
+        // Cualquier envío nuevo anula la búsqueda que estuviera en curso.
+        tab.search.replace(None);
+        match input {
+            Input::Url(uri) => self.ensure_live(&tab).load_uri(&uri),
+            Input::Search(query) => self.start_search(&tab, query),
+        }
+    }
+
+    // ── Búsqueda común ──────────────────────────────────────────────────────────
+
+    fn start_search(&self, tab: &Rc<Tab>, query: String) {
+        let serial = self.search_serial.get() + 1;
+        self.search_serial.set(serial);
+        tab.url_entry.set_text(&query);
+        tab.search.replace(Some(PendingSearch {
+            query,
+            instance: None,
+            tried: Vec::new(),
+            serial,
+        }));
+        self.search.refresh_if_stale();
+        if !self.search.has_list() {
+            self.show_search_status(tab, "Obteniendo instancias de búsqueda de searx.space…");
+        }
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
+        self.search.when_ready(move |ready| {
+            let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) else { return };
+            // Mientras se esperaba, el usuario pudo pedir otra cosa.
+            if t.search.borrow().as_ref().map(|s| s.serial) != Some(serial) {
+                return;
+            }
+            match ready {
+                Ok(()) => m.try_next_instance(&t),
+                Err(e) => m.fail_search(&t, &format!("No se pudo obtener la lista de instancias: {e}")),
+            }
+        });
+    }
+
+    fn try_next_instance(&self, tab: &Rc<Tab>) {
+        let next = {
+            let mut pending = tab.search.borrow_mut();
+            let Some(p) = pending.as_mut() else { return };
+            let next = (p.tried.len() < MAX_SEARCH_ATTEMPTS)
+                .then(|| self.search.pick(&p.tried))
+                .flatten();
+            next.map(|base| {
+                p.tried.push(base.clone());
+                p.instance = Some(base.clone());
+                search_url(&base, &p.query)
+            })
+        };
+        match next {
+            Some(uri) => self.ensure_live(tab).load_uri(&uri),
+            None => self.fail_search(tab, "Ninguna instancia de búsqueda disponible ha respondido."),
+        }
+    }
+
+    /// Si `uri` es la búsqueda en curso de la pestaña, aparta su instancia y programa la siguiente.
+    fn search_load_failed(&self, tab: &Rc<Tab>, uri: &str) -> bool {
+        let (base, serial) = {
+            let mut pending = tab.search.borrow_mut();
+            let Some(p) = pending.as_mut() else { return false };
+            if !p.instance.as_deref().is_some_and(|b| uri.starts_with(b)) {
+                return false;
+            }
+            // Se vacía para no contar dos veces el mismo fallo.
+            (p.instance.take().unwrap_or_default(), p.serial)
+        };
+        self.search.penalize(&base);
+        // Fuera de la señal de WebKit antes de iniciar otra carga.
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
+        glib::idle_add_local_once(move || {
+            let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) else { return };
+            if t.search.borrow().as_ref().map(|s| s.serial) == Some(serial) {
+                m.try_next_instance(&t);
+            }
+        });
+        true
+    }
+
+    fn fail_search(&self, tab: &Rc<Tab>, reason: &str) {
+        let Some(p) = tab.search.take() else { return };
+        self.show_search_status(tab, &format!("{reason} Pulsa Intro en la barra de búsqueda para reintentar."));
+        tab.url_entry.set_text(&p.query);
+    }
+
+    fn show_search_status(&self, tab: &Rc<Tab>, message: &str) {
+        let html = format!(
+            "<meta charset=utf-8><title>Búsqueda</title>\
+             <meta name=color-scheme content='light dark'>\
+             <body style='font-family:sans-serif;padding:2rem'><p>{}</p>",
+            glib::markup_escape_text(message)
+        );
+        self.ensure_live(tab).load_html(&html, Some(SEARCH_PAGE));
+    }
+
+    fn submit_ai(&self, from: &Rc<Tab>, text: &str) {
+        if text.trim().is_empty() {
+            return;
+        }
+        // Marcador de posición hasta implementar el pipeline de IA (ver docs/arquitectura.md §4).
+        let q = glib::markup_escape_text(text);
+        let html = format!(
+            "<meta charset=utf-8><body style='font-family:sans-serif;padding:2rem'>\
+             <h2>Búsqueda con IA</h2><p>Consulta: <b>{q}</b></p>\
+             <p><i>El pipeline de IA aún no está implementado.</i></p>"
+        );
+        let tab = self.target_for(from);
+        tab.search.replace(None);
+        self.ensure_live(&tab).load_html(&html, Some("cetro://ai/"));
     }
 
     // ── Política de descarte ────────────────────────────────────────────────────
@@ -312,7 +470,7 @@ impl TabManager {
                     eprintln!("[ui] url_entry activate: {:?}", e.text());
                 }
                 if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
-                    m.ensure_live(&t).load_uri(&normalize_url(&e.text()));
+                    m.submit_url(&t, &e.text());
                 }
             });
         }
@@ -320,14 +478,7 @@ impl TabManager {
             let (m, t) = (weak_m.clone(), weak_t.clone());
             tab.ai_entry.connect_activate(move |e| {
                 if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
-                    // Marcador de posición hasta implementar el pipeline de IA (ver docs/arquitectura.md §4).
-                    let q = glib::markup_escape_text(e.text().as_str());
-                    let html = format!(
-                        "<meta charset=utf-8><body style='font-family:sans-serif;padding:2rem'>\
-                         <h2>Búsqueda con IA</h2><p>Consulta: <b>{q}</b></p>\
-                         <p><i>El pipeline de IA aún no está implementado.</i></p>"
-                    );
-                    m.ensure_live(&t).load_html(&html, Some("cetro://ai/"));
+                    m.submit_ai(&t, &e.text());
                 }
             });
         }
@@ -343,6 +494,67 @@ impl TabManager {
                 }
             });
         }
+    }
+
+    /// Detecta si la instancia elegida falla (error de red, TLS o HTTP) para probar otra.
+    /// Una página de desafío servida con 200 no se distingue de unos resultados.
+    fn watch_search(&self, wv: &WebView, tab: &Rc<Tab>) {
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
+        wv.connect_decide_policy(move |_, decision, kind| {
+            if kind != PolicyDecisionType::Response {
+                return false;
+            }
+            let Some(d) = decision.downcast_ref::<ResponsePolicyDecision>() else { return false };
+            let Some(response) = d.response() else { return false };
+            if !d.is_main_frame_main_resource() || response.status_code() < 400 {
+                return false;
+            }
+            let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) else { return false };
+            let uri = response.uri().unwrap_or_default();
+            if !m.search_load_failed(&t, &uri) {
+                return false;
+            }
+            decision.ignore();
+            true
+        });
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
+        wv.connect_load_failed(move |_, _, uri, error| {
+            // Cancelar o ignorar una carga no es un fallo de la instancia.
+            if error.matches(NetworkError::Cancelled)
+                || error.matches(PolicyError::FrameLoadInterruptedByPolicyChange)
+            {
+                return false;
+            }
+            match (m.upgrade(), t.upgrade()) {
+                (Some(m), Some(t)) => m.search_load_failed(&t, uri),
+                _ => false,
+            }
+        });
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
+        wv.connect_load_failed_with_tls_errors(move |_, uri, _, _| {
+            match (m.upgrade(), t.upgrade()) {
+                (Some(m), Some(t)) => m.search_load_failed(&t, uri),
+                _ => false,
+            }
+        });
+        let t = Rc::downgrade(tab);
+        wv.connect_load_changed(move |wv, event| {
+            let Some(t) = t.upgrade() else { return };
+            if event != LoadEvent::Finished {
+                return;
+            }
+            // La búsqueda termina al cargar la página de la instancia elegida.
+            let loaded = wv.uri().is_some_and(|uri| {
+                t.search
+                    .borrow()
+                    .as_ref()
+                    .and_then(|s| s.instance.as_deref())
+                    .is_some_and(|b| uri.starts_with(b))
+            });
+            if loaded {
+                t.search.replace(None);
+            }
+        });
     }
 
     /// Construye un WebView con los recursos compartidos y lo conecta a su pestaña.
@@ -362,7 +574,10 @@ impl TabManager {
             let (m, t) = (weak_m.clone(), weak_t.clone());
             wv.connect_uri_notify(move |wv| {
                 if let (Some(m), Some(t), Some(uri)) = (m.upgrade(), t.upgrade(), wv.uri()) {
-                    t.url_entry.set_text(&uri);
+                    // En las páginas de estado la barra conserva la consulta.
+                    if uri != SEARCH_PAGE {
+                        t.url_entry.set_text(&uri);
+                    }
                     m.bus.emit(TabEvent::Navigated { id: t.id, uri: uri.to_string() });
                 }
             });
@@ -424,6 +639,7 @@ impl TabManager {
                 }
             });
         }
+        self.watch_search(&wv, tab);
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
             wv.connect_load_changed(|wv, ev| {

@@ -1,0 +1,176 @@
+//! Buscador común: instancias SearXNG descubiertas en searx.space.
+//!
+//! Mantiene la lista (caché en disco, refresco cada 24 h, *stale-if-error*) y elige instancia,
+//! apartando temporalmente las que fallan. No depende de la UI.
+
+mod instances;
+
+use gtk::glib;
+use instances::List;
+use soup::prelude::*;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const SOURCE_URL: &str = "https://searx.space/data/instances.json";
+const MAX_BYTES: usize = 10 * 1024 * 1024;
+const TIMEOUT_SECS: u32 = 20;
+const COOLDOWN_BASE: Duration = Duration::from_secs(5 * 60);
+const COOLDOWN_MAX: Duration = Duration::from_secs(24 * 60 * 60);
+
+type Waiter = Box<dyn FnOnce(Result<(), String>)>;
+
+struct Cooldown {
+    failures: u32,
+    until: Instant,
+}
+
+#[derive(Default)]
+struct State {
+    list: Option<List>,
+    /// Solo en memoria: al reiniciar la app todas vuelven a tener oportunidad.
+    cooldowns: HashMap<String, Cooldown>,
+    refreshing: bool,
+    waiters: Vec<Waiter>,
+}
+
+#[derive(Default)]
+pub struct SearchService {
+    state: RefCell<State>,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+fn cache_path() -> PathBuf {
+    glib::user_cache_dir().join("instances.json")
+}
+
+/// URL de resultados de `query` en la instancia `base`.
+pub fn search_url(base: &str, query: &str) -> String {
+    format!("{base}search?q={}", crate::url::encode_query(query))
+}
+
+async fn download() -> Result<List, String> {
+    let session = soup::Session::new();
+    session.set_timeout(TIMEOUT_SECS);
+    session.set_user_agent(concat!("CetroBrowser/", env!("CARGO_PKG_VERSION")));
+    let msg = soup::Message::new("GET", SOURCE_URL).map_err(|e| e.to_string())?;
+    let body = session
+        .send_and_read_future(&msg, glib::Priority::DEFAULT)
+        .await
+        .map_err(|e| e.to_string())?;
+    if msg.status() != soup::Status::Ok {
+        return Err(format!("searx.space respondió {:?}", msg.status()));
+    }
+    if body.len() > MAX_BYTES {
+        return Err("respuesta demasiado grande".into());
+    }
+    instances::parse_source(&body, now_secs())
+}
+
+fn save(list: &List) -> std::io::Result<()> {
+    let path = cache_path();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // Escritura atómica: nunca queda una caché a medias.
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, instances::to_cache(list))?;
+    std::fs::rename(tmp, path)
+}
+
+impl SearchService {
+    /// Carga la caché y, si falta o está caducada, la refresca en segundo plano.
+    pub fn new() -> Rc<Self> {
+        let service = Rc::new(Self::default());
+        service.state.borrow_mut().list = std::fs::read(cache_path())
+            .ok()
+            .and_then(|b| instances::from_cache(&b));
+        service.refresh_if_stale();
+        service
+    }
+
+    pub fn has_list(&self) -> bool {
+        self.state.borrow().list.is_some()
+    }
+
+    /// Sin bloquear: si la lista falta o caducó, la descarga. La anterior sigue en uso mientras tanto.
+    pub fn refresh_if_stale(self: &Rc<Self>) {
+        let stale = self.state.borrow().list.as_ref().is_none_or(|l| l.is_stale(now_secs()));
+        if stale {
+            self.refresh();
+        }
+    }
+
+    /// Llama a `done` cuando haya una lista utilizable, o con el error si no se pudo obtener.
+    pub fn when_ready(self: &Rc<Self>, done: impl FnOnce(Result<(), String>) + 'static) {
+        if self.has_list() {
+            done(Ok(()));
+            return;
+        }
+        self.state.borrow_mut().waiters.push(Box::new(done));
+        self.refresh();
+    }
+
+    fn refresh(self: &Rc<Self>) {
+        if std::mem::replace(&mut self.state.borrow_mut().refreshing, true) {
+            return;
+        }
+        let service = self.clone();
+        glib::spawn_future_local(async move {
+            let result = download().await;
+            let (waiters, outcome) = {
+                let mut s = service.state.borrow_mut();
+                s.refreshing = false;
+                let outcome = match result {
+                    Ok(list) => {
+                        if let Err(e) = save(&list) {
+                            eprintln!("[search] no se pudo guardar la lista: {e}");
+                        }
+                        s.list = Some(list);
+                        Ok(())
+                    }
+                    Err(e) => {
+                        eprintln!("[search] no se pudo actualizar la lista de instancias: {e}");
+                        // Si hay una lista anterior, se conserva y se sigue usando.
+                        if s.list.is_some() { Ok(()) } else { Err(e) }
+                    }
+                };
+                (std::mem::take(&mut s.waiters), outcome)
+            };
+            // Fuera del préstamo: los oyentes vuelven a consultar el servicio.
+            for w in waiters {
+                w(outcome.clone());
+            }
+        });
+    }
+
+    /// La mejor instancia que no esté apartada ni en `exclude`.
+    pub fn pick(&self, exclude: &[String]) -> Option<String> {
+        let s = self.state.borrow();
+        let now = Instant::now();
+        s.list
+            .as_ref()?
+            .instances
+            .iter()
+            .map(|i| &i.url)
+            .find(|u| !exclude.contains(u) && s.cooldowns.get(*u).is_none_or(|c| c.until <= now))
+            .cloned()
+    }
+
+    /// Aparta una instancia que ha fallado, con espera exponencial.
+    pub fn penalize(&self, url: &str) {
+        let mut s = self.state.borrow_mut();
+        let c = s
+            .cooldowns
+            .entry(url.to_string())
+            .or_insert(Cooldown { failures: 0, until: Instant::now() });
+        c.failures += 1;
+        let wait = COOLDOWN_BASE.saturating_mul(1 << (c.failures - 1).min(16)).min(COOLDOWN_MAX);
+        c.until = Instant::now() + wait;
+    }
+}
