@@ -1,7 +1,8 @@
 //! Una pestaña: su interfaz (doble input + cuerpo) y su contenido (vivo o dormido).
 //!
-//! La interfaz tiene dos modos: **hero** (pestaña vacía: inputs centrados) y **navegación**
-//! (inputs arriba y el contenido debajo). Son los mismos widgets; solo cambia su disposición.
+//! La interfaz tiene dos modos: **hero** (pestaña vacía: ambos inputs centrados) y **navegación**
+//! (solo el input común arriba y el contenido debajo). Son los mismos widgets; cambian su
+//! disposición y la visibilidad del input de IA.
 //!
 //! La interfaz de la pestaña (entradas, botones) existe siempre; lo caro, el `WebView`
 //! (y con él el proceso web), solo existe mientras la pestaña está `Live`.
@@ -45,6 +46,7 @@ pub struct Tab {
     pub forward: gtk::Button,
     pub reload: gtk::Button,
     inputs: adw::Clamp,
+    ai_row: gtk::Box,
     hero_title: gtk::Label,
     body: gtk::Box,
     placeholder: adw::StatusPage,
@@ -121,6 +123,7 @@ impl Tab {
             forward,
             reload,
             inputs,
+            ai_row,
             hero_title,
             body,
             placeholder,
@@ -142,6 +145,7 @@ impl Tab {
         self.inputs.set_vexpand(hero);
         self.inputs.set_valign(if hero { gtk::Align::Center } else { gtk::Align::Fill });
         self.hero_title.set_visible(hero);
+        self.ai_row.set_visible(hero);
         for b in [&self.back, &self.forward, &self.reload] {
             b.set_visible(!hero);
         }
