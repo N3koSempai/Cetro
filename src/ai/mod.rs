@@ -4,6 +4,7 @@
 
 mod hetairos;
 mod images;
+mod pairing;
 mod query;
 mod render;
 
@@ -88,6 +89,11 @@ pub async fn answer(
         return;
     }
     let turn = hetairos::turn().await;
+    if hetairos::is_unpaired()
+        && !present(&render::progress("Si Hetairos pide permiso, responde en su diálogo…"), &[])
+    {
+        return;
+    }
     if hetairos::is_busy().await
         && !present(&render::progress("Preparando la búsqueda: esperando a que Hetairos quede libre…"), &[])
     {

@@ -2,9 +2,9 @@
 //!
 //! Hay un solo modelo: las llamadas de Cetro van de una en una.
 
+use super::pairing;
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use hetairos_core::dbus_auth;
 use std::cell::Cell;
 use std::time::Duration;
 
@@ -14,6 +14,10 @@ const INTERFACE: &str = "io.github.N3kosempai.hetairos_ai.LLM";
 /// En CPU o iGPU una respuesta puede tardar minutos.
 const COMPLETE_TIMEOUT_MS: i32 = 10 * 60 * 1000;
 const BUSY_TIMEOUT_MS: i32 = 3000;
+/// Espera a que el usuario responda al diálogo de permiso.
+const ACCESS_TIMEOUT_MS: i32 = 5 * 60 * 1000;
+/// Nombre que Hetairos muestra en ese diálogo.
+const APP_NAME: &str = "Cetro Browser";
 /// Puede incluir el arranque de la aplicación.
 const SHOW_WINDOW_TIMEOUT_MS: i32 = 60_000;
 
@@ -79,21 +83,70 @@ fn classify(mut error: glib::Error) -> Error {
     if error.matches(gio::DBusError::ServiceUnknown) {
         return Error::NotFound;
     }
+    if error.matches(gio::DBusError::UnknownMethod) {
+        return Error::Other("Esta versión de Hetairos no admite el permiso por app. Actualízala.".into());
+    }
     if error.matches(gio::DBusError::AccessDenied) {
-        // Hetairos marca así la falta de licencia; una firma mala también es `AccessDenied`.
-        return if error.message().contains("license_required") {
-            Error::NoLicense
-        } else {
-            Error::Other(
-                "Hetairos rechazó la firma. Comprueba el reloj y que ambas apps usen la misma versión.".into(),
-            )
-        };
+        // Hetairos distingue los motivos por el comienzo del mensaje.
+        if error.message().contains("license_required") {
+            return Error::NoLicense;
+        }
+        if error.message().contains("pairing_denied") {
+            return Error::Other(
+                "No se permitió el acceso a Hetairos. Espera un minuto antes de volver a pedirlo.".into(),
+            );
+        }
     }
     if error.matches(gio::DBusError::NoReply) || error.matches(gio::IOErrorEnum::TimedOut) {
-        return Error::Other("Hetairos no respondió a tiempo o se cerró durante la generación.".into());
+        return Error::Other("Hetairos no respondió a tiempo o se cerró.".into());
     }
     gio::DBusError::strip_remote_error(&mut error);
     Error::Other(error.message().to_string())
+}
+
+/// El token ya no vale: nunca se concedió o el usuario lo revocó.
+fn needs_pairing(error: &glib::Error) -> bool {
+    error.matches(gio::DBusError::AccessDenied) && error.message().contains("pairing_required")
+}
+
+fn unexpected_reply() -> Error {
+    Error::Other("Hetairos devolvió una respuesta inesperada.".into())
+}
+
+/// Pide permiso al usuario (diálogo de Hetairos) y guarda el token.
+async fn request_access() -> Result<String, Error> {
+    let parameters = (APP_NAME,).to_variant();
+    let reply = call("RequestAccess", Some(&parameters), "(s)", ACCESS_TIMEOUT_MS)
+        .await
+        .map_err(classify)?;
+    let (token,) = reply.get::<(String,)>().ok_or_else(unexpected_reply)?;
+    pairing::save(&token)
+        .map_err(|e| Error::Other(format!("No se pudo guardar el permiso de Hetairos: {e}")))?;
+    Ok(token)
+}
+
+/// Llama a un método que exige el token, pidiéndolo si falta o dejó de valer.
+async fn call_paired(
+    method: &str,
+    parameters: impl Fn(&str) -> glib::Variant,
+    reply: &'static str,
+    timeout_ms: i32,
+) -> Result<glib::Variant, Error> {
+    if let Some(token) = pairing::load() {
+        match call(method, Some(&parameters(&token)), reply, timeout_ms).await {
+            Err(e) if needs_pairing(&e) => pairing::forget(),
+            result => return result.map_err(classify),
+        }
+    }
+    let token = request_access().await?;
+    call(method, Some(&parameters(&token)), reply, timeout_ms)
+        .await
+        .map_err(classify)
+}
+
+/// `true` si todavía no se ha pedido permiso: la próxima llamada abrirá el diálogo.
+pub fn is_unpaired() -> bool {
+    pairing::load().is_none()
 }
 
 /// `Complete`: respuesta sin historial ni personaje. Se debe tener el [`Turn`].
@@ -103,24 +156,27 @@ pub async fn complete(
     user: &str,
     max_tokens: u32,
 ) -> Result<String, Error> {
-    // Firmar justo antes de llamar: la firma caduca a los 30 s.
-    let (timestamp, signature) = dbus_auth::sign(&dbus_auth::complete_payload(system, user));
-    let parameters = (system, user, max_tokens, timestamp, signature).to_variant();
-    let reply = call("Complete", Some(&parameters), "(s)", COMPLETE_TIMEOUT_MS)
-        .await
-        .map_err(classify)?;
+    let reply = call_paired(
+        "CompleteWithToken",
+        |token| (token, system, user, max_tokens).to_variant(),
+        "(s)",
+        COMPLETE_TIMEOUT_MS,
+    )
+    .await?;
     reply
         .get::<(String,)>()
         .map(|(text,)| text)
-        .ok_or_else(|| Error::Other("Hetairos devolvió una respuesta inesperada.".into()))
+        .ok_or_else(unexpected_reply)
 }
 
 /// Muestra la ventana de Hetairos (arrancándolo si hace falta). No requiere licencia.
 pub async fn show_window() -> Result<(), Error> {
-    let (timestamp, signature) = dbus_auth::sign("");
-    let parameters = (timestamp, signature).to_variant();
-    call("ShowWindow", Some(&parameters), "()", SHOW_WINDOW_TIMEOUT_MS)
-        .await
-        .map(|_| ())
-        .map_err(classify)
+    call_paired(
+        "ShowWindowWithToken",
+        |token| (token,).to_variant(),
+        "()",
+        SHOW_WINDOW_TIMEOUT_MS,
+    )
+    .await
+    .map(|_| ())
 }
