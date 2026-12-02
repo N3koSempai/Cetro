@@ -1,4 +1,5 @@
 mod ai;
+mod reader;
 mod search;
 mod selftest;
 mod tabs;

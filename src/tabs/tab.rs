@@ -45,6 +45,8 @@ pub struct Tab {
     pub back: gtk::Button,
     pub forward: gtk::Button,
     pub reload: gtk::Button,
+    /// Modo lectura (solo texto) de la página actual; ver `crate::reader`.
+    pub reader: gtk::Button,
     inputs: adw::Clamp,
     ai_row: gtk::Box,
     hero_title: gtk::Label,
@@ -77,6 +79,8 @@ impl Tab {
         let back = gtk::Button::from_icon_name("go-previous-symbolic");
         let forward = gtk::Button::from_icon_name("go-next-symbolic");
         let reload = gtk::Button::from_icon_name("view-refresh-symbolic");
+        let reader = gtk::Button::from_icon_name("format-justify-left-symbolic");
+        reader.set_tooltip_text(Some("Modo lectura (solo texto)"));
         back.set_sensitive(false);
         forward.set_sensitive(false);
         let url_entry = gtk::Entry::builder()
@@ -87,6 +91,7 @@ impl Tab {
         nav_row.append(&forward);
         nav_row.append(&reload);
         nav_row.append(&url_entry);
+        nav_row.append(&reader);
 
         let inputs_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let hero_title = gtk::Label::builder()
@@ -124,6 +129,7 @@ impl Tab {
             back,
             forward,
             reload,
+            reader,
             inputs,
             ai_row,
             hero_title,
@@ -149,7 +155,7 @@ impl Tab {
         self.inputs.set_valign(if hero { gtk::Align::Center } else { gtk::Align::Fill });
         self.hero_title.set_visible(hero);
         self.ai_row.set_visible(hero);
-        for b in [&self.back, &self.forward, &self.reload] {
+        for b in [&self.back, &self.forward, &self.reload, &self.reader] {
             b.set_visible(!hero);
         }
         self.body.set_visible(!hero);
