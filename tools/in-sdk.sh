@@ -6,7 +6,6 @@ cd "$(dirname "$0")/.."
 exec flatpak run \
   --share=network --share=ipc \
   --socket=wayland --socket=fallback-x11 --device=dri \
-  --talk-name=org.freedesktop.Flatpak \
   --talk-name=io.github.N3kosempai.hetairos-ai \
   --filesystem=home \
   --env=FONTCONFIG_FILE="$PWD/packaging/fonts.conf" \

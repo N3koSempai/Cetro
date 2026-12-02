@@ -22,8 +22,9 @@ use std::rc::{Rc, Weak};
 use std::time::Instant;
 use webkit6::prelude::*;
 use webkit6::{
-    LoadEvent, NavigationPolicyDecision, NavigationType, NetworkError, NetworkSession,
-    PolicyDecisionType, PolicyError, ResponsePolicyDecision, Settings, UserContentManager, WebView,
+    CookiePersistentStorage, LoadEvent, NavigationPolicyDecision, NavigationType, NetworkError,
+    NetworkSession, PolicyDecisionType, PolicyError, ResponsePolicyDecision, Settings,
+    UserContentManager, WebView,
 };
 
 /// Instancias distintas que se prueban como máximo en una búsqueda.
@@ -45,6 +46,15 @@ impl Shared {
         let dir = glib::user_data_dir().join("cetro-browser");
         let cache = glib::user_cache_dir().join("cetro-browser");
         let session = NetworkSession::new(dir.to_str(), cache.to_str());
+        // WebKit keeps cookies in memory only unless a storage file is set: logins would be lost on exit.
+        if let Some(cookies) = session.cookie_manager() {
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                eprintln!("[session] cannot create {}: {e}", dir.display());
+            }
+            if let Some(file) = dir.join("cookies.sqlite").to_str() {
+                cookies.set_persistent_storage(file, CookiePersistentStorage::Sqlite);
+            }
+        }
         if let Some(m) = session.website_data_manager() {
             m.set_favicons_enabled(true);
         }
@@ -794,17 +804,6 @@ impl TabManager {
         }
         self.watch_search(&wv, tab);
         self.watch_actions(&wv, tab);
-        // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
-        if std::env::var_os("CETRO_DEBUG").is_some() {
-            wv.connect_load_changed(|wv, ev| {
-                eprintln!("[wk] load_changed {ev:?} uri={:?}", wv.uri());
-            });
-            wv.connect_load_failed(|_, ev, uri, err| {
-                eprintln!("[wk] load_failed {ev:?} {uri}: {err}");
-                false
-            });
-            wv.connect_web_process_terminated(|_, r| eprintln!("[wk] proceso web terminado: {r:?}"));
-        }
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
             wv.connect_load_changed(|wv, ev| {
