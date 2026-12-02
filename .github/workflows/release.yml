@@ -1,0 +1,109 @@
+name: Release Build
+
+# Publishes a GitHub release when the head commit on main contains the release tag.
+# Merging a pull request counts: put the tag in the title of a squash or merge commit.
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+  workflow_dispatch:
+
+env:
+  APP_ID: io.github.N3koSempai.Cetro
+
+jobs:
+  check-release:
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check for [release] in commit message
+        id: check
+        run: |
+          set -euo pipefail
+          if git log -1 --pretty=%B | grep -qF "[release]"; then
+            VERSION=$(grep -m1 -oP '^version\s*=\s*"\K[^"]+' Cargo.toml)
+            if ! grep -qF "<release version=\"$VERSION\"" "packaging/$APP_ID.metainfo.xml"; then
+              echo "::error::metainfo has no <release> entry for version $VERSION"
+              exit 1
+            fi
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            echo "Release triggered with version $VERSION"
+          else
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "No [release] tag found in commit message"
+          fi
+
+  build-flatpak:
+    needs: check-release
+    if: needs.check-release.outputs.should_release == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Flatpak and Builder
+        run: |
+          sudo add-apt-repository ppa:flatpak/stable -y
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
+      - name: Install runtime and SDKs
+        run: |
+          set -euo pipefail
+          # Flathub sometimes lists a ref before the CDN serves its objects (404): retry.
+          install_with_retry() {
+            local ref="$1" attempt
+            for attempt in 1 2 3; do
+              flatpak install --user -y --noninteractive flathub "$ref" && return 0
+              echo "Attempt ${attempt} failed for ${ref}, retrying in 20s..."
+              sleep 20
+            done
+            echo "Could not install ${ref} after 3 attempts"
+            return 1
+          }
+          install_with_retry org.gnome.Sdk//51
+          install_with_retry org.gnome.Platform//51
+          install_with_retry org.freedesktop.Sdk.Extension.rust-stable//26.08
+
+      - name: Build Flatpak bundle
+        env:
+          VERSION: ${{ needs.check-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          flatpak-builder --user --repo=repo --force-clean build-dir "packaging/$APP_ID.yml"
+          flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
+            repo "Cetro-$VERSION-x86_64.flatpak" "$APP_ID"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: flatpak-package
+          path: Cetro-*.flatpak
+
+  create-release:
+    needs: [check-release, build-flatpak]
+    if: needs.check-release.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: flatpak-package
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ needs.check-release.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Release v${{ needs.check-release.outputs.version }}
+          draft: false
+          prerelease: false
+          files: Cetro-*.flatpak
