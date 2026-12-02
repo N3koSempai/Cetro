@@ -2,3 +2,7 @@
 /.flatpak-builder
 /build-dir
 /repo
+
+# Documentación y notas del proceso de desarrollo: solo locales
+/docs/
+/CLAUDE.md
