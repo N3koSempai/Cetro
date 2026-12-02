@@ -55,6 +55,8 @@ pub struct Tab {
     pub page: RefCell<Option<adw::TabPage>>,
     content: RefCell<Content>,
     pub last_active: Cell<Instant>,
+    /// Opened by a page (`target=_blank`), not by the person.
+    pub opened_by_page: Cell<bool>,
     pub search: RefCell<Option<PendingSearch>>,
     /// Última pregunta a la IA, para poder reintentarla.
     pub question: RefCell<String>,
@@ -138,6 +140,7 @@ impl Tab {
             page: RefCell::new(None),
             content: RefCell::new(Content::Dormant(Snapshot::default())),
             last_active: Cell::new(Instant::now()),
+            opened_by_page: Cell::new(false),
             search: RefCell::new(None),
             question: RefCell::new(String::new()),
         };

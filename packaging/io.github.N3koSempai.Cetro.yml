@@ -13,6 +13,8 @@ finish-args:
   - --socket=fallback-x11
   - --socket=pulseaudio
   - --device=dri
+  # Downloads are saved here without a dialog (docs/descargas.md)
+  - --filesystem=xdg-download
   # IA local por D-Bus (docs/hetairos-integracion.md)
   - --talk-name=io.github.N3kosempai.hetairos-ai
   # Evita el bucle de WebKit con fuentes WOFF del host (ver packaging/fonts.conf)

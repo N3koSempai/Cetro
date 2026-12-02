@@ -12,6 +12,7 @@ use super::event::{EventBus, TabEvent, TabId};
 use super::policy::{select_victims, Candidate, Policy, Pressure};
 use super::tab::{PendingSearch, Snapshot, Tab};
 use crate::ai::Action;
+use crate::downloads::{self, Downloads};
 use crate::reader;
 use crate::search::{self, search_url, SearchService};
 use crate::url::{classify, is_restorable, Input};
@@ -33,6 +34,10 @@ const MAX_SEARCH_ATTEMPTS: usize = 3;
 const SEARCH_PAGE: &str = "cetro://search/";
 const AI_PAGE: &str = "cetro://ai/";
 
+fn data_dir() -> std::path::PathBuf {
+    glib::user_data_dir().join("cetro-browser")
+}
+
 /// Recursos compartidos por todas las pestañas. Punto de enganche para extensiones:
 /// scripts/estilos de usuario y filtros de contenido se registran en `user_content`.
 pub struct Shared {
@@ -43,7 +48,7 @@ pub struct Shared {
 
 impl Shared {
     fn new() -> Self {
-        let dir = glib::user_data_dir().join("cetro-browser");
+        let dir = data_dir();
         let cache = glib::user_cache_dir().join("cetro-browser");
         let session = NetworkSession::new(dir.to_str(), cache.to_str());
         // WebKit keeps cookies in memory only unless a storage file is set: logins would be lost on exit.
@@ -87,15 +92,19 @@ pub struct TabManager {
     search_serial: Cell<u64>,
     current: Cell<Option<TabId>>,
     policy: Policy,
+    pub downloads: Rc<Downloads>,
     pub bus: Rc<EventBus>,
     weak: Weak<TabManager>,
 }
 
 impl TabManager {
     pub fn new(tab_view: adw::TabView) -> Rc<Self> {
+        let shared = Shared::new();
+        let downloads = Downloads::new(shared.session.clone(), &data_dir());
         let mgr = Rc::new_cyclic(|weak| Self {
             tab_view,
-            shared: Shared::new(),
+            shared,
+            downloads,
             tabs: RefCell::new(Vec::new()),
             home: Rc::new(Tab::new(TabId(0))),
             next_id: Cell::new(1),
@@ -107,6 +116,7 @@ impl TabManager {
             weak: weak.clone(),
         });
         mgr.connect_tab_view();
+        mgr.watch_download_tabs();
         mgr.wire(&mgr.home);
         mgr.start_background_tasks();
         mgr
@@ -720,6 +730,60 @@ impl TabManager {
         });
     }
 
+    // ── Downloads ───────────────────────────────────────────────────────────────
+
+    /// Saves responses that are attachments or that WebKit cannot show.
+    fn watch_downloads(&self, wv: &WebView) {
+        wv.connect_decide_policy(|_, decision, kind| {
+            if kind != PolicyDecisionType::Response {
+                return false;
+            }
+            let Some(d) = decision.downcast_ref::<ResponsePolicyDecision>() else { return false };
+            let Some(response) = d.response() else { return false };
+            let disposition = response.http_headers().and_then(|h| h.one("Content-Disposition"));
+            if !downloads::policy::wants_download(
+                response.status_code(),
+                d.is_mime_type_supported(),
+                disposition.as_deref(),
+            ) {
+                return false;
+            }
+            decision.download();
+            true
+        });
+    }
+
+    /// A tab whose only purpose was a download would stay blank: close it, or put it back to the hero.
+    fn watch_download_tabs(&self) {
+        let weak = self.weak.clone();
+        self.shared.session.connect_download_started(move |_, download| {
+            let Some(wv) = download.web_view() else { return };
+            if wv.back_forward_list().is_some_and(|l| l.current_item().is_some()) {
+                return;
+            }
+            let weak = weak.clone();
+            // Outside WebKit's signal before dropping the view.
+            glib::idle_add_local_once(move || {
+                let Some(m) = weak.upgrade() else { return };
+                let tab = m.tabs.borrow().iter().find(|t| t.webview().as_ref() == Some(&wv)).cloned();
+                let Some(tab) = tab else { return };
+                let Some(page) = tab.page.borrow().clone() else { return };
+                if std::env::var_os("CETRO_DEBUG").is_some() {
+                    eprintln!("[dl] retiring blank tab (opened by page: {})", tab.opened_by_page.get());
+                }
+                if tab.opened_by_page.get() {
+                    m.tab_view.close_page(&page);
+                } else {
+                    tab.search.replace(None);
+                    tab.set_dormant(Snapshot::default());
+                    tab.url_entry.set_text("");
+                    page.set_title("Nueva pestaña");
+                    page.set_loading(false);
+                }
+            });
+        });
+    }
+
     /// Construye un WebView con los recursos compartidos y lo conecta a su pestaña.
     fn build_webview(&self, tab: &Rc<Tab>, related: Option<&WebView>) -> WebView {
         let mut b = WebView::builder()
@@ -804,6 +868,7 @@ impl TabManager {
         }
         self.watch_search(&wv, tab);
         self.watch_actions(&wv, tab);
+        self.watch_downloads(&wv);
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
             wv.connect_load_changed(|wv, ev| {
@@ -824,6 +889,7 @@ impl TabManager {
             wv.connect_create(move |parent, _nav| {
                 let m = m.upgrade()?;
                 let tab = m.open(None, true);
+                tab.opened_by_page.set(true);
                 let view = m.build_webview(&tab, Some(parent));
                 tab.set_live(&view);
                 Some(view.upcast())

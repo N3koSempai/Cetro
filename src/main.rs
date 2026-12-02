@@ -1,4 +1,5 @@
 mod ai;
+mod downloads;
 mod reader;
 mod search;
 mod selftest;
@@ -23,6 +24,8 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
     header.pack_start(&new_tab_btn);
 
     let mgr: Rc<TabManager> = TabManager::new(tab_view.clone());
+    let downloads_btn = downloads::ui::button(mgr.downloads.clone());
+    header.pack_end(&downloads_btn);
 
     // Sin pestañas se muestra el hero; con pestañas, la vista de pestañas y su barra.
     let stack = gtk::Stack::new();
@@ -42,6 +45,8 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
         .default_height(800)
         .content(&toolbar)
         .build();
+    mgr.downloads.set_parent(&window);
+    confirm_close_while_downloading(&window, mgr.downloads.clone());
 
     {
         let (bar, stack, m) = (tab_bar.clone(), stack.clone(), Rc::downgrade(&mgr));
@@ -111,6 +116,11 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
             }),
         );
     }
+    {
+        let button = downloads_btn.clone();
+        add("downloads", Box::new(move || button.popup()));
+    }
+    app.set_accels_for_action("win.downloads", &["<Control>j"]);
     app.set_accels_for_action("win.new-tab", &["<Control>t"]);
     app.set_accels_for_action("win.close-tab", &["<Control>w"]);
     app.set_accels_for_action("win.focus-url", &["<Control>l"]);
@@ -138,6 +148,32 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
     if std::env::var_os("CETRO_SELFTEST").is_some() {
         selftest::run(mgr);
     }
+}
+
+/// Closing the window ends the process and with it any running download: ask first.
+fn confirm_close_while_downloading(window: &adw::ApplicationWindow, downloads: Rc<downloads::Downloads>) {
+    window.connect_close_request(move |window| {
+        let running = downloads.running();
+        if running == 0 {
+            return glib::Propagation::Proceed;
+        }
+        let dialog = gtk::AlertDialog::builder()
+            .modal(true)
+            .message("¿Salir y cancelar las descargas?")
+            .detail(format!("Descargas en curso: {running}."))
+            .buttons(["Seguir descargando", "Salir"])
+            .cancel_button(0)
+            .default_button(0)
+            .build();
+        let (window, downloads) = (window.clone(), downloads.clone());
+        glib::spawn_future_local(async move {
+            if matches!(dialog.choose_future(Some(&window)).await, Ok(1)) {
+                downloads.cancel_all();
+                window.destroy();
+            }
+        });
+        glib::Propagation::Stop
+    });
 }
 
 fn main() -> glib::ExitCode {
