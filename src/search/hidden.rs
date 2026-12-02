@@ -13,8 +13,7 @@ use std::time::{Duration, Instant};
 use webkit6::prelude::*;
 use webkit6::{NetworkSession, PolicyDecisionType, ResponsePolicyDecision, Settings, WebView};
 
-const SCRIPT: &str = include_str!("extract.js");
-const WORLD: &str = "cetro-extract";
+use super::{EXTRACT_SCRIPT as SCRIPT, EXTRACT_WORLD as WORLD};
 const TIMEOUT: Duration = Duration::from_secs(15);
 const POLL: Duration = Duration::from_millis(500);
 /// Sondeos seguidos sin cargar ni resultados antes de rendirse (6 s): da margen a desafíos con redirección.

@@ -22,6 +22,19 @@ const TIMEOUT_SECS: u32 = 20;
 const COOLDOWN_BASE: Duration = Duration::from_secs(5 * 60);
 const COOLDOWN_MAX: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// Lee la página de resultados de SearXNG (mundo JS aislado). Lo usan el WebView oculto y las pestañas.
+pub const EXTRACT_SCRIPT: &str = include_str!("extract.js");
+pub const EXTRACT_WORLD: &str = "cetro-extract";
+
+/// ¿La salida de `EXTRACT_SCRIPT` es una página de resultados completa y vacía porque algún motor falló?
+/// Sin motores caídos, una página vacía es una búsqueda sin hallazgos y se respeta tal cual.
+pub fn failed_empty(json: &str) -> bool {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else { return false };
+    v["done"].as_bool() == Some(true)
+        && v["count"].as_u64() == Some(0)
+        && v["engineErrors"].as_bool() == Some(true)
+}
+
 type Waiter = Box<dyn FnOnce(Result<(), String>)>;
 
 struct Cooldown {
@@ -174,5 +187,20 @@ impl SearchService {
         c.failures += 1;
         let wait = COOLDOWN_BASE.saturating_mul(1 << (c.failures - 1).min(16)).min(COOLDOWN_MAX);
         c.until = Instant::now() + wait;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::failed_empty;
+
+    #[test]
+    fn vacia_con_motores_caidos_cuenta_como_fallo() {
+        assert!(failed_empty(r#"{"done":true,"count":0,"engineErrors":true}"#));
+        // Sin fallos de motores es una búsqueda sin hallazgos; con resultados o sin terminar, tampoco.
+        assert!(!failed_empty(r#"{"done":true,"count":0,"engineErrors":false}"#));
+        assert!(!failed_empty(r#"{"done":true,"count":4,"engineErrors":true}"#));
+        assert!(!failed_empty(r#"{"done":false,"count":0,"engineErrors":true}"#));
+        assert!(!failed_empty("no es json"));
     }
 }

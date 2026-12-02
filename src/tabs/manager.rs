@@ -12,7 +12,8 @@ use super::event::{EventBus, TabEvent, TabId};
 use super::policy::{select_victims, Candidate, Policy, Pressure};
 use super::tab::{PendingSearch, Snapshot, Tab};
 use crate::ai::Action;
-use crate::search::{search_url, SearchService};
+use crate::reader;
+use crate::search::{self, search_url, SearchService};
 use crate::url::{classify, is_restorable, Input};
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -322,6 +323,24 @@ impl TabManager {
         true
     }
 
+    /// La instancia cargada respondió sin resultados porque sus motores fallaron: se aparta y se prueba otra.
+    /// Si no queda ninguna, la página vacía se deja a la vista: lista qué motores respondieron.
+    fn search_empty(&self, tab: &Rc<Tab>) {
+        let has_next = {
+            let pending = tab.search.borrow();
+            let Some(p) = pending.as_ref() else { return };
+            if let Some(base) = &p.instance {
+                self.search.penalize(base);
+            }
+            self.search.pick(&p.tried).is_some() && p.tried.len() < MAX_SEARCH_ATTEMPTS
+        };
+        if has_next {
+            self.try_next_instance(tab);
+        } else {
+            tab.search.replace(None);
+        }
+    }
+
     fn fail_search(&self, tab: &Rc<Tab>, reason: &str) {
         let Some(p) = tab.search.take() else { return };
         self.show_search_status(tab, &format!("{reason} Pulsa Intro en la barra de búsqueda para reintentar."));
@@ -422,6 +441,40 @@ impl TabManager {
                 });
             }
         }
+    }
+
+    // ── Modo lectura ────────────────────────────────────────────────────────────
+
+    /// Entra al modo lectura de la página actual o, si ya está en él, vuelve a la original.
+    fn toggle_reader(&self, tab: &Rc<Tab>) {
+        let Some(wv) = tab.webview() else { return };
+        let Some(uri) = wv.uri().map(|u| u.to_string()) else { return };
+        if uri == reader::PAGE {
+            // La página original es la entrada anterior del historial.
+            wv.go_back();
+            return;
+        }
+        if !is_restorable(&uri) || uri.starts_with("file://") {
+            return;
+        }
+        glib::spawn_future_local(async move {
+            let json = match wv.evaluate_javascript_future(reader::SCRIPT, Some(reader::WORLD), None).await {
+                Ok(v) => v.to_str().to_string(),
+                Err(e) => {
+                    eprintln!("[reader] fallo al extraer: {e}");
+                    String::new()
+                }
+            };
+            // Si la persona navegó mientras se extraía, el resultado ya no corresponde.
+            if wv.uri().is_none_or(|u| u != uri) {
+                return;
+            }
+            let html = match reader::parse(&json) {
+                Some(article) => reader::render(&article),
+                None => reader::render_failure(&uri),
+            };
+            wv.load_html(&html, Some(reader::PAGE));
+        });
     }
 
     // ── Política de descarte ────────────────────────────────────────────────────
@@ -554,6 +607,14 @@ impl TabManager {
                 }
             });
         }
+        {
+            let (m, t) = (weak_m.clone(), weak_t.clone());
+            tab.reader.connect_clicked(move |_| {
+                if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
+                    m.toggle_reader(&t);
+                }
+            });
+        }
         for (btn, action) in [
             (&tab.back, WebView::go_back as fn(&WebView)),
             (&tab.forward, WebView::go_forward),
@@ -609,7 +670,7 @@ impl TabManager {
                 _ => false,
             }
         });
-        let t = Rc::downgrade(tab);
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
         wv.connect_load_changed(move |wv, event| {
             let Some(t) = t.upgrade() else { return };
             if event != LoadEvent::Finished {
@@ -623,9 +684,29 @@ impl TabManager {
                     .and_then(|s| s.instance.as_deref())
                     .is_some_and(|b| uri.starts_with(b))
             });
-            if loaded {
-                t.search.replace(None);
+            if !loaded {
+                return;
             }
+            // Una página de resultados vacía por motores caídos (p. ej. «suspendido: demasiadas peticiones»)
+            // no sirve: se prueba otra instancia. Vacía sin fallos, o con resultados, termina la búsqueda.
+            let Some(serial) = t.search.borrow().as_ref().map(|s| s.serial) else { return };
+            let (m, t, wv) = (m.clone(), Rc::downgrade(&t), wv.clone());
+            glib::spawn_future_local(async move {
+                let json = wv
+                    .evaluate_javascript_future(search::EXTRACT_SCRIPT, Some(search::EXTRACT_WORLD), None)
+                    .await
+                    .map(|v| v.to_str().to_string())
+                    .unwrap_or_default();
+                let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) else { return };
+                if t.search.borrow().as_ref().map(|s| s.serial) != Some(serial) {
+                    return;
+                }
+                if search::failed_empty(&json) {
+                    m.search_empty(&t);
+                } else {
+                    t.search.replace(None);
+                }
+            });
         });
     }
 
@@ -646,8 +727,8 @@ impl TabManager {
             let (m, t) = (weak_m.clone(), weak_t.clone());
             wv.connect_uri_notify(move |wv| {
                 if let (Some(m), Some(t), Some(uri)) = (m.upgrade(), t.upgrade(), wv.uri()) {
-                    // En las páginas de estado la barra conserva la consulta.
-                    if uri != SEARCH_PAGE {
+                    // En las páginas de estado la barra conserva la consulta; en el modo lectura, la URL original.
+                    if uri != SEARCH_PAGE && uri != reader::PAGE {
                         t.url_entry.set_text(&uri);
                     }
                     m.bus.emit(TabEvent::Navigated { id: t.id, uri: uri.to_string() });
