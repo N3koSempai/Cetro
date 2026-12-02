@@ -10,7 +10,7 @@ use gtk::{gio, glib};
 use std::rc::Rc;
 use tabs::TabManager;
 
-const APP_ID: &str = "dev.cetro.Browser";
+const APP_ID: &str = "io.github.N3koSempai.Cetro";
 
 fn build_ui(app: &adw::Application, start: Option<String>) {
     let tab_view = adw::TabView::new();

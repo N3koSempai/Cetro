@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Cetro Browser
+GenericName=Web Browser
+GenericName[es]=Navegador web
+Comment=Web browser with local AI search and a text-only reader mode
+Comment[es]=Navegador web con búsqueda con IA local y modo lectura de solo texto
+Exec=cetro-browser %u
+Icon=io.github.N3koSempai.Cetro
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=browser;web;internet;reader;ai;navegador;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;
+StartupNotify=true

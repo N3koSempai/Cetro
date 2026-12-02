@@ -1,0 +1,55 @@
+app-id: io.github.N3koSempai.Cetro
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: cetro-browser
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  # WebKitGTK crea sus procesos hijos dentro de un sub-sandbox de Flatpak
+  - --talk-name=org.freedesktop.Flatpak
+  # IA local por D-Bus (docs/hetairos-integracion.md)
+  - --talk-name=io.github.N3kosempai.hetairos-ai
+  # Evita el bucle de WebKit con fuentes WOFF del host (ver packaging/fonts.conf)
+  - --env=FONTCONFIG_FILE=/app/etc/cetro/fonts.conf
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+
+# WebKitGTK 6.0 (2.54.x) viene precompilado en el runtime org.gnome.Platform.
+# El build no usa red: las dependencias de Rust salen de cargo-sources.json
+# (regenerar con tools/flatpak-cargo-generator.py cada vez que cambie Cargo.lock).
+modules:
+  - name: cetro-browser
+    buildsystem: simple
+    build-options:
+      env:
+        CARGO_HOME: /run/build/cetro-browser/cargo
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml --verbose
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/cetro-browser /app/bin/cetro-browser
+      - install -Dm644 packaging/fonts.conf /app/etc/cetro/fonts.conf
+      - install -Dm644 packaging/io.github.N3koSempai.Cetro.desktop /app/share/applications/io.github.N3koSempai.Cetro.desktop
+      - install -Dm644 packaging/io.github.N3koSempai.Cetro.metainfo.xml /app/share/metainfo/io.github.N3koSempai.Cetro.metainfo.xml
+      - install -Dm644 packaging/io.github.N3koSempai.Cetro.svg /app/share/icons/hicolor/scalable/apps/io.github.N3koSempai.Cetro.svg
+      # La licencia exige distribuir una copia completa; Readability.js (Apache-2.0) también.
+      - install -Dm644 LICENSE.md /app/share/licenses/io.github.N3koSempai.Cetro/LICENSE.md
+      - install -Dm644 src/reader/Readability.LICENSE /app/share/licenses/io.github.N3koSempai.Cetro/Readability.LICENSE
+    sources:
+      # Mientras el repositorio no exista, se compila el árbol local. Al publicarlo, sustituir por:
+      #   - type: git
+      #     url: https://github.com/N3koSempai/Cetro.git
+      #     tag: v0.1.0
+      #     commit: <hash del tag>
+      - type: dir
+        path: ..
+        skip: [target, .flatpak-builder, build-dir, repo, .git]
+      - cargo-sources.json
