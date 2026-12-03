@@ -8,8 +8,10 @@
 //! (y con él el proceso web), solo existe mientras la pestaña está `Live`.
 
 use super::event::TabId;
+use crate::find::FindBar;
 use adw::prelude::*;
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::time::Instant;
 use webkit6::{WebView, WebViewSessionState};
 
@@ -47,6 +49,9 @@ pub struct Tab {
     pub reload: gtk::Button,
     /// Modo lectura (solo texto) de la página actual; ver `crate::reader`.
     pub reader: gtk::Button,
+    /// Zoom level of the page, shown only when it is not 100 %; clicking resets it.
+    pub zoom: gtk::Button,
+    pub find: Rc<FindBar>,
     inputs: adw::Clamp,
     ai_row: gtk::Box,
     hero_title: gtk::Label,
@@ -92,7 +97,10 @@ impl Tab {
         nav_row.append(&back);
         nav_row.append(&forward);
         nav_row.append(&reload);
+        let zoom = gtk::Button::builder().css_classes(["flat"]).visible(false).build();
+        zoom.set_tooltip_text(Some("Restablecer el zoom (Ctrl+0)"));
         nav_row.append(&url_entry);
+        nav_row.append(&zoom);
         nav_row.append(&reader);
 
         let inputs_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -113,6 +121,9 @@ impl Tab {
         let inputs = adw::Clamp::builder().child(&inputs_box).build();
         root.append(&inputs);
 
+        let find = FindBar::new();
+        root.append(&find.root);
+
         let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
         body.set_vexpand(true);
         let placeholder = adw::StatusPage::builder()
@@ -132,6 +143,8 @@ impl Tab {
             forward,
             reload,
             reader,
+            zoom,
+            find,
             inputs,
             ai_row,
             hero_title,
@@ -162,6 +175,11 @@ impl Tab {
             b.set_visible(!hero);
         }
         self.body.set_visible(!hero);
+    }
+
+    pub fn show_zoom(&self, level: f64) {
+        self.zoom.set_label(&format!("{:.0} %", level * 100.0));
+        self.zoom.set_visible(!crate::zoom::is_default(level));
     }
 
     pub fn is_live(&self) -> bool {
@@ -197,6 +215,8 @@ impl Tab {
 
     /// Pasa a `Dormant`: quita el WebView y suelta la última referencia → WebKit libera el proceso.
     pub fn set_dormant(&self, snap: Snapshot) {
+        self.find.close();
+        self.show_zoom(1.0);
         self.set_hero(snap.uri.is_none() && snap.session.is_none());
         self.placeholder.set_title(if snap.title.is_empty() {
             "Nueva pestaña"

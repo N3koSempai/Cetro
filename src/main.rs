@@ -1,10 +1,12 @@
 mod ai;
 mod downloads;
+mod find;
 mod reader;
 mod search;
 mod selftest;
 mod tabs;
 mod url;
+mod zoom;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -121,6 +123,24 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
         let button = downloads_btn.clone();
         add("downloads", Box::new(move || button.popup()));
     }
+    {
+        let m = mgr.clone();
+        add("find", Box::new(move || m.open_find()));
+    }
+    for (name, forward) in [("find-next", true), ("find-previous", false)] {
+        let m = mgr.clone();
+        add(name, Box::new(move || m.find_step(forward)));
+    }
+    for (name, zoom_in) in [("zoom-in", Some(true)), ("zoom-out", Some(false)), ("zoom-reset", None)] {
+        let m = mgr.clone();
+        add(name, Box::new(move || m.zoom(zoom_in)));
+    }
+    app.set_accels_for_action("win.find", &["<Control>f"]);
+    app.set_accels_for_action("win.find-next", &["<Control>g", "F3"]);
+    app.set_accels_for_action("win.find-previous", &["<Control><Shift>g", "<Shift>F3"]);
+    app.set_accels_for_action("win.zoom-in", &["<Control>plus", "<Control>equal", "<Control>KP_Add"]);
+    app.set_accels_for_action("win.zoom-out", &["<Control>minus", "<Control>KP_Subtract"]);
+    app.set_accels_for_action("win.zoom-reset", &["<Control>0", "<Control>KP_0"]);
     app.set_accels_for_action("win.downloads", &["<Control>j"]);
     app.set_accels_for_action("win.new-tab", &["<Control>t"]);
     app.set_accels_for_action("win.close-tab", &["<Control>w"]);

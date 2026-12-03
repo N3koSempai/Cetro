@@ -16,6 +16,7 @@ use crate::downloads::{self, Downloads};
 use crate::reader;
 use crate::search::{self, search_url, SearchService};
 use crate::url::{classify, is_restorable, Input};
+use crate::zoom;
 use adw::prelude::*;
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
@@ -93,6 +94,7 @@ pub struct TabManager {
     current: Cell<Option<TabId>>,
     policy: Policy,
     pub downloads: Rc<Downloads>,
+    zoom: zoom::Store,
     pub bus: Rc<EventBus>,
     weak: Weak<TabManager>,
 }
@@ -105,6 +107,7 @@ impl TabManager {
             tab_view,
             shared,
             downloads,
+            zoom: zoom::Store::load(data_dir().join("zoom")),
             tabs: RefCell::new(Vec::new()),
             home: Rc::new(Tab::new(TabId(0))),
             next_id: Cell::new(1),
@@ -497,6 +500,79 @@ impl TabManager {
         });
     }
 
+    // ── Find and zoom ───────────────────────────────────────────────────────────
+
+    pub fn open_find(&self) {
+        let tab = self.active_view();
+        if let Some(wv) = tab.webview() {
+            tab.find.open(&wv);
+        }
+    }
+
+    pub fn find_step(&self, forward: bool) {
+        let tab = self.active_view();
+        if tab.find.is_open() {
+            tab.find.step(forward);
+        } else {
+            self.open_find();
+        }
+    }
+
+    /// Zooms the visible page one step, or back to 100 % when `zoom_in` is `None`.
+    pub fn zoom(&self, zoom_in: Option<bool>) {
+        if let Some(wv) = self.active_view().webview() {
+            self.zoom_view(&wv, zoom_in);
+        }
+    }
+
+    fn zoom_view(&self, wv: &WebView, zoom_in: Option<bool>) {
+        let level = zoom_in.map_or(1.0, |z| zoom::step(wv.zoom_level(), z));
+        wv.set_zoom_level(level);
+        let Some(site) = wv.uri().and_then(|u| zoom::site(&u)) else { return };
+        self.zoom.set(&site, level);
+        // The level belongs to the site: other open tabs on it follow.
+        for other in self.tabs.borrow().iter().filter_map(|t| t.webview()) {
+            if other.uri().and_then(|u| zoom::site(&u)).as_ref() == Some(&site) {
+                other.set_zoom_level(level);
+            }
+        }
+    }
+
+    fn watch_zoom(&self, wv: &WebView, tab: &Rc<Tab>) {
+        let m = self.weak.clone();
+        wv.connect_load_changed(move |wv, event| {
+            if event != LoadEvent::Committed {
+                return;
+            }
+            if let Some(m) = m.upgrade() {
+                let site = wv.uri().and_then(|u| zoom::site(&u));
+                wv.set_zoom_level(m.zoom.level(site.as_deref()));
+            }
+        });
+        let t = Rc::downgrade(tab);
+        wv.connect_zoom_level_notify(move |wv| {
+            if let Some(t) = t.upgrade() {
+                t.show_zoom(wv.zoom_level());
+            }
+        });
+        // Ctrl + wheel, which WebKitGTK leaves to the application.
+        let scroll = gtk::EventControllerScroll::new(
+            gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
+        );
+        scroll.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let (m, view) = (self.weak.clone(), wv.downgrade());
+        scroll.connect_scroll(move |scroll, _, dy| {
+            if !scroll.current_event_state().contains(gtk::gdk::ModifierType::CONTROL_MASK) {
+                return glib::Propagation::Proceed;
+            }
+            if let (true, Some(m), Some(wv)) = (dy != 0.0, m.upgrade(), view.upgrade()) {
+                m.zoom_view(&wv, Some(dy < 0.0));
+            }
+            glib::Propagation::Stop
+        });
+        wv.add_controller(scroll);
+    }
+
     // ── Política de descarte ────────────────────────────────────────────────────
 
     fn candidates(&self) -> Vec<Candidate> {
@@ -632,6 +708,14 @@ impl TabManager {
             tab.reader.connect_clicked(move |_| {
                 if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
                     m.toggle_reader(&t);
+                }
+            });
+        }
+        {
+            let (m, t) = (weak_m.clone(), weak_t.clone());
+            tab.zoom.connect_clicked(move |_| {
+                if let (Some(m), Some(wv)) = (m.upgrade(), t.upgrade().and_then(|t| t.webview())) {
+                    m.zoom_view(&wv, None);
                 }
             });
         }
@@ -869,6 +953,8 @@ impl TabManager {
         self.watch_search(&wv, tab);
         self.watch_actions(&wv, tab);
         self.watch_downloads(&wv);
+        self.watch_zoom(&wv, tab);
+        tab.find.attach(&wv);
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
             wv.connect_load_changed(|wv, ev| {
