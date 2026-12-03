@@ -7,6 +7,7 @@ exec flatpak run \
   --share=network --share=ipc \
   --socket=wayland --socket=fallback-x11 --device=dri \
   --talk-name=io.github.N3kosempai.hetairos-ai \
+  --own-name=io.github.N3koSempai.Cetro \
   --filesystem=home \
   --env=FONTCONFIG_FILE="$PWD/packaging/fonts.conf" \
   --command=bash org.gnome.Sdk//51 \

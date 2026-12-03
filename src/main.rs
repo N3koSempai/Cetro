@@ -8,12 +8,13 @@ mod url;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
+use std::cell::RefCell;
 use std::rc::Rc;
 use tabs::TabManager;
 
 const APP_ID: &str = "io.github.N3koSempai.Cetro";
 
-fn build_ui(app: &adw::Application, start: Option<String>) {
+fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, adw::ApplicationWindow) {
     let tab_view = adw::TabView::new();
     let tab_bar = adw::TabBar::builder().view(&tab_view).autohide(false).build();
 
@@ -146,14 +147,16 @@ fn build_ui(app: &adw::Application, start: Option<String>) {
     }
 
     if std::env::var_os("CETRO_SELFTEST").is_some() {
-        selftest::run(mgr);
+        selftest::run(mgr.clone());
     }
+    (mgr, window)
 }
 
 /// Closing the window ends the process and with it any running download: ask first.
 fn confirm_close_while_downloading(window: &adw::ApplicationWindow, downloads: Rc<downloads::Downloads>) {
     window.connect_close_request(move |window| {
-        let running = downloads.running();
+        // Resumable downloads are kept paused for the next start.
+        let running = downloads.unresumable();
         if running == 0 {
             return glib::Propagation::Proceed;
         }
@@ -177,15 +180,43 @@ fn confirm_close_while_downloading(window: &adw::ApplicationWindow, downloads: R
 }
 
 fn main() -> glib::ExitCode {
-    // URL inicial: primer argumento que no sea una opción
-    let start = std::env::args()
-        .skip(1)
-        .find(|a| !a.starts_with('-'));
+    // One process owns the profile: later launches hand their address to it. The diagnostic modes
+    // keep their own process, since they depend on its environment.
+    let diagnostic = ["CETRO_ASK", "CETRO_SELFTEST"].iter().any(|v| std::env::var_os(v).is_some());
+    let mut flags = gio::ApplicationFlags::HANDLES_COMMAND_LINE;
+    if diagnostic {
+        flags |= gio::ApplicationFlags::NON_UNIQUE;
+    }
+    let app = adw::Application::builder().application_id(APP_ID).flags(flags).build();
 
-    let app = adw::Application::builder()
-        .application_id(APP_ID)
-        .flags(gio::ApplicationFlags::NON_UNIQUE)
-        .build();
-    app.connect_activate(move |app| build_ui(app, start.clone()));
-    app.run_with_args::<&str>(&[])
+    // The running window, if any. Weak: closing it must end the application.
+    let running: RefCell<Option<(Rc<TabManager>, glib::WeakRef<adw::ApplicationWindow>)>> = Default::default();
+    app.connect_command_line(move |app, command_line| {
+        // Initial address: the first argument that is not an option.
+        let start = command_line
+            .arguments()
+            .into_iter()
+            .skip(1)
+            .map(|a| a.to_string_lossy().into_owned())
+            .find(|a| !a.starts_with('-'));
+        let existing = running.borrow().as_ref().and_then(|(m, w)| Some((m.clone(), w.upgrade()?)));
+        match existing {
+            Some((mgr, window)) => {
+                match start {
+                    Some(text) => {
+                        let tab = mgr.open(None, true);
+                        mgr.submit_url(&tab, &text);
+                    }
+                    None => {}
+                }
+                window.present();
+            }
+            None => {
+                let (mgr, window) = build_ui(app, start);
+                running.replace(Some((mgr, window.downgrade())));
+            }
+        }
+        glib::ExitCode::SUCCESS
+    });
+    app.run()
 }

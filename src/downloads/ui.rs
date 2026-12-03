@@ -1,7 +1,7 @@
 //! Header button with overall progress and a popover listing the downloads.
 //! Names and addresses come from servers: they are only ever set as plain text.
 
-use super::{policy, Downloads, Item, State};
+use super::{integrity, policy, Downloads, Item, State};
 use gtk::prelude::*;
 use gtk::{gio, glib, pango};
 use std::cell::{Cell, RefCell};
@@ -57,6 +57,11 @@ pub fn button(downloads: Rc<Downloads>) -> gtk::MenuButton {
     body.append(&scroll);
     body.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     body.append(&ask);
+    let origin = gtk::CheckButton::with_label("Anotar en cada archivo de dónde se descargó");
+    origin.set_active(downloads.save_origin());
+    let d = downloads.clone();
+    origin.connect_toggled(move |c| d.set_save_origin(c.is_active()));
+    body.append(&origin);
 
     let popover = gtk::Popover::builder().child(&body).build();
     let button = gtk::MenuButton::builder()
@@ -113,7 +118,8 @@ fn describe(item: &Item) -> String {
     let origin = policy::origin_label(&item.url);
     let status = match &item.state {
         State::Running if item.path.is_none() => "Esperando confirmación".into(),
-        State::Running => policy::progress_text(item.received, item.total, item.elapsed),
+        State::Running => policy::progress_text(item.received, item.total, item.base, item.elapsed),
+        State::Paused => format!("En pausa · {}", policy::progress_text(item.received, item.total, 0, 0.0)),
         State::Done if item.path.as_ref().is_some_and(|p| !p.exists()) => "El archivo ya no está".into(),
         State::Done => policy::format_size(item.received),
         State::Cancelled => "Cancelada".into(),
@@ -129,6 +135,47 @@ fn alert(parent: Option<gtk::Window>, message: &str, detail: &str) {
         .detail(detail)
         .build()
         .show(parent.as_ref());
+}
+
+/// Computes the file's SHA-256 on demand and compares it with the one the person pastes.
+fn verification(downloads: &Rc<Downloads>, id: u64) -> gtk::Expander {
+    let entry = gtk::Entry::builder().placeholder_text("Pega la huella SHA-256 publicada y pulsa Intro").build();
+    let result = gtk::Label::builder().xalign(0.0).wrap(true).selectable(true).max_width_chars(48).build();
+    result.set_wrap_mode(pango::WrapMode::WordChar);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    content.append(&entry);
+    content.append(&result);
+    let expander = gtk::Expander::builder().label("Verificar integridad").child(&content).build();
+
+    let (d, out, input) = (downloads.clone(), result.clone(), entry.clone());
+    let check: Rc<dyn Fn()> = Rc::new(move || {
+        let (d, out, pasted) = (d.clone(), out.clone(), input.text().to_string());
+        out.set_css_classes(&["caption"]);
+        out.set_label("Calculando…");
+        glib::spawn_future_local(async move {
+            let Some(actual) = d.sha256(id).await else {
+                out.set_label("No se pudo leer el archivo.");
+                return;
+            };
+            if pasted.trim().is_empty() {
+                out.set_label(&format!("SHA-256: {actual}"));
+            } else if integrity::parse_sha256(&pasted) == Some(actual.clone()) {
+                out.set_css_classes(&["success", "caption"]);
+                out.set_label("Coincide.");
+            } else {
+                out.set_css_classes(&["error", "caption"]);
+                out.set_label(&format!("NO coincide. SHA-256 del archivo: {actual}"));
+            }
+        });
+    });
+    let c = check.clone();
+    entry.connect_activate(move |_| c());
+    expander.connect_expanded_notify(move |e| {
+        if e.is_expanded() {
+            check();
+        }
+    });
+    expander
 }
 
 /// Opens a file with its application, confirming first when it can run code.
@@ -179,11 +226,21 @@ impl View {
 
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let (d, id) = (self.downloads.clone(), item.id);
+        let mut verify = None;
         match &item.state {
             State::Running => {
                 let bar = gtk::ProgressBar::new();
                 row.append(&bar);
                 self.live.borrow_mut().insert(id, Live { detail, bar });
+                if item.can_pause() {
+                    let d1 = d.clone();
+                    action(&buttons, "Pausar", move |_| d1.pause(id));
+                }
+                action(&buttons, "Cancelar", move |_| d.cancel(id));
+            }
+            _ if item.can_resume() => {
+                let d1 = d.clone();
+                action(&buttons, "Continuar", move |_| d1.resume(id));
                 action(&buttons, "Cancelar", move |_| d.cancel(id));
             }
             state => {
@@ -193,6 +250,7 @@ impl View {
                     let (d1, i) = (d.clone(), item.clone());
                     action(&buttons, "Mostrar en carpeta", move |_| show_in_folder(&d1, &i));
                     let d1 = d.clone();
+                    verify = Some(verification(&d, id));
                     action(&buttons, "A la papelera", move |_| {
                         if let Err(e) = d1.trash(id) {
                             alert(d1.parent(), "No se pudo mover a la papelera", &e);
@@ -206,6 +264,9 @@ impl View {
             }
         }
         row.append(&buttons);
+        if let Some(verify) = verify {
+            row.append(&verify);
+        }
         row
     }
 

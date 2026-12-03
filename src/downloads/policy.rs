@@ -157,6 +157,32 @@ pub fn is_truncated(received: u64, total: u64, content_encoding: Option<&str>) -
     !encoded && total > 0 && received < total
 }
 
+/// Below this size, restarting costs less than a second request.
+const MIN_RESUMABLE_BYTES: u64 = 1 << 20;
+
+/// What the response of a download says about resuming it.
+#[derive(Clone, Copy)]
+pub struct ResponseFacts<'a> {
+    pub method: &'a str,
+    pub url: &'a str,
+    pub status: u32,
+    pub total: u64,
+    pub accept_ranges: Option<&'a str>,
+    pub etag: Option<&'a str>,
+    pub content_encoding: Option<&'a str>,
+}
+
+/// The validator to resume with, if this download can be handed to the resumable engine.
+/// Only a `GET` can be asked again.
+pub fn resumable_etag<'a>(r: &ResponseFacts<'a>) -> Option<&'a str> {
+    let plain = r.content_encoding.is_none_or(|e| e.trim().eq_ignore_ascii_case("identity"));
+    let ranges = r.accept_ranges.is_some_and(|v| v.trim().eq_ignore_ascii_case("bytes"));
+    let web = r.url.starts_with("http://") || r.url.starts_with("https://");
+    (r.method == "GET" && web && r.status == 200 && r.total >= MIN_RESUMABLE_BYTES && plain && ranges)
+        .then_some(r.etag?)
+        .and_then(super::http::strong_etag)
+}
+
 /// Detects a page firing many downloads in a row.
 #[derive(Default)]
 pub struct Burst(HashMap<String, Vec<u64>>);
@@ -193,14 +219,16 @@ fn format_duration(secs: u64) -> String {
     }
 }
 
-/// "3.0 MB de 10.0 MB · 1.0 MB/s · quedan 7 s". `total` is 0 when the server does not say.
-pub fn progress_text(received: u64, total: u64, elapsed_secs: f64) -> String {
+/// "3.0 MB de 10.0 MB · 1.0 MB/s · quedan 7 s". `total` is 0 when the server does not say;
+/// `base` bytes were there before the `elapsed_secs` being measured.
+pub fn progress_text(received: u64, total: u64, base: u64, elapsed_secs: f64) -> String {
     let mut out = format_size(received);
     if total > 0 {
         out.push_str(&format!(" de {}", format_size(total)));
     }
-    if elapsed_secs >= 1.0 && received > 0 {
-        let speed = (received as f64 / elapsed_secs) as u64;
+    let transferred = received.saturating_sub(base);
+    if elapsed_secs >= 1.0 && transferred > 0 {
+        let speed = (transferred as f64 / elapsed_secs) as u64;
         out.push_str(&format!(" · {}/s", format_size(speed)));
         if total > received && speed > 0 {
             out.push_str(&format!(" · quedan {}", format_duration((total - received) / speed)));
@@ -284,6 +312,25 @@ mod tests {
     }
 
     #[test]
+    fn only_repeatable_downloads_with_a_strong_validator_are_resumable() {
+        let ok = ResponseFacts {
+            method: "GET",
+            url: "https://a.org/f",
+            status: 200,
+            total: 5 << 20,
+            accept_ranges: Some("bytes"),
+            etag: Some("\"v1\""),
+            content_encoding: None,
+        };
+        assert_eq!(resumable_etag(&ok), Some("\"v1\""));
+        assert_eq!(resumable_etag(&ResponseFacts { method: "POST", ..ok }), None);
+        assert_eq!(resumable_etag(&ResponseFacts { etag: Some("W/\"v1\""), ..ok }), None);
+        assert_eq!(resumable_etag(&ResponseFacts { accept_ranges: None, ..ok }), None);
+        assert_eq!(resumable_etag(&ResponseFacts { total: 10, ..ok }), None);
+        assert_eq!(resumable_etag(&ResponseFacts { content_encoding: Some("gzip"), ..ok }), None);
+    }
+
+    #[test]
     fn bursts_need_confirmation_and_expire() {
         let mut burst = Burst::default();
         for t in 0..3 {
@@ -298,7 +345,8 @@ mod tests {
     fn progress_is_readable() {
         assert_eq!(format_size(999), "999 B");
         assert_eq!(format_size(1_500_000), "1.5 MB");
-        assert_eq!(progress_text(3_000_000, 10_000_000, 3.0), "3.0 MB de 10.0 MB · 1.0 MB/s · quedan 7 s");
-        assert_eq!(progress_text(10, 0, 0.1), "10 B");
+        assert_eq!(progress_text(3_000_000, 10_000_000, 0, 3.0), "3.0 MB de 10.0 MB · 1.0 MB/s · quedan 7 s");
+        assert_eq!(progress_text(5_000_000, 10_000_000, 4_000_000, 1.0), "5.0 MB de 10.0 MB · 1.0 MB/s · quedan 5 s");
+        assert_eq!(progress_text(10, 0, 0, 0.1), "10 B");
     }
 }
