@@ -15,9 +15,12 @@ use super::tab::{PendingSearch, Snapshot, Tab};
 use crate::ai::Action;
 use crate::downloads::{self, Downloads};
 use crate::errors::{self, ErrorPage};
+use crate::library;
 use crate::permissions;
+use crate::places::{self, Place, Places, Visit};
 use crate::reader;
 use crate::search::{self, search_url, SearchService};
+use crate::suggest::Suggester;
 use crate::url::{classify, is_restorable, Input};
 use crate::zoom;
 use adw::prelude::*;
@@ -103,6 +106,7 @@ pub struct TabManager {
     pub downloads: Rc<Downloads>,
     zoom: zoom::Store,
     permissions: Rc<permissions::Store>,
+    places: Rc<Places>,
     pub(super) session_state: SessionState,
     pub bus: Rc<EventBus>,
     weak: Weak<TabManager>,
@@ -120,6 +124,7 @@ impl TabManager {
             downloads,
             zoom: zoom::Store::load(data_dir().join("zoom")),
             permissions,
+            places: Rc::new(Places::open(&data_dir().join("places.sqlite"))),
             tabs: RefCell::new(Vec::new()),
             session_state: Default::default(),
             home: Rc::new(Tab::new(TabId(0))),
@@ -238,6 +243,7 @@ impl TabManager {
         let snap = tab.set_live(&wv);
         let mut restored = false;
         if let Some(snap) = snap {
+            tab.recorded.replace(snap.uri.clone().unwrap_or_default());
             if let Some(state) = &snap.session {
                 wv.restore_session_state(state);
                 // A tab saved while loading has an address its history does not reach yet.
@@ -292,7 +298,7 @@ impl TabManager {
         let tab = self.open(None, true);
         tab.ai_entry.set_text(&self.home.ai_entry.text());
         self.home.ai_entry.set_text("");
-        self.home.url_entry.set_text("");
+        self.home.set_address("");
         tab
     }
 
@@ -305,7 +311,10 @@ impl TabManager {
         // Cualquier envío nuevo anula la búsqueda que estuviera en curso.
         tab.search.replace(None);
         match input {
-            Input::Url(uri) => self.ensure_live(&tab).load_uri(&uri),
+            Input::Url(uri) => {
+                tab.typed.set(true);
+                self.ensure_live(&tab).load_uri(&uri);
+            }
             Input::Search(query) => self.start_search(&tab, query),
         }
     }
@@ -315,7 +324,7 @@ impl TabManager {
     fn start_search(&self, tab: &Rc<Tab>, query: String) {
         let serial = self.search_serial.get() + 1;
         self.search_serial.set(serial);
-        tab.url_entry.set_text(&query);
+        tab.set_address(&query);
         tab.search.replace(Some(PendingSearch {
             query,
             instance: None,
@@ -403,7 +412,7 @@ impl TabManager {
     fn fail_search(&self, tab: &Rc<Tab>, reason: &str) {
         let Some(p) = tab.search.take() else { return };
         self.show_search_status(tab, &format!("{reason} Pulsa Intro en la barra de búsqueda para reintentar."));
-        tab.url_entry.set_text(&p.query);
+        tab.set_address(&p.query);
     }
 
     fn show_search_status(&self, tab: &Rc<Tab>, message: &str) {
@@ -728,6 +737,15 @@ impl TabManager {
     fn wire(&self, tab: &Rc<Tab>) {
         let (weak_m, weak_t) = (self.weak.clone(), Rc::downgrade(tab));
 
+        // Before the activate handler: choosing a suggestion takes Enter.
+        {
+            let (m, t) = (weak_m.clone(), weak_t.clone());
+            Suggester::attach(&tab.url_entry, self.places.clone(), tab.quiet.clone(), move |url| {
+                if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
+                    m.submit_url(&t, url);
+                }
+            });
+        }
         {
             let (m, t) = (weak_m.clone(), weak_t.clone());
             tab.url_entry.connect_activate(move |e| {
@@ -810,6 +828,55 @@ impl TabManager {
             gesture.set_state(gtk::EventSequenceState::Claimed);
         });
         wv.add_controller(click);
+    }
+
+    // ── History ─────────────────────────────────────────────────────────────────
+
+    /// Writes the page on screen to the history, once per visit and only if it was served.
+    fn record_visit(&self, wv: &WebView, tab: &Tab) {
+        let Some(uri) = wv.uri().map(|u| u.to_string()) else { return };
+        if !(uri.starts_with("http://") || uri.starts_with("https://")) || *tab.recorded.borrow() == uri {
+            return;
+        }
+        // Our error pages and failed responses have no successful status.
+        let status = wv.main_resource().and_then(|r| r.response()).map_or(0, |r| r.status_code());
+        if !(200..400).contains(&status) {
+            return;
+        }
+        let visit = if tab.typed.take() { Visit::Typed } else { Visit::Followed };
+        let title = wv.title().unwrap_or_default();
+        self.places.record(&uri, &title, visit, places::now());
+        tab.recorded.replace(uri);
+    }
+
+    /// Opens `url` in a new tab.
+    fn open_address(&self, url: &str) {
+        let tab = self.open(None, true);
+        self.submit_url(&tab, url);
+    }
+
+    /// The window of saved data, on the section `shown`.
+    pub fn open_library(&self, parent: &gtk::Window, shown: &str) {
+        library::open(Some(parent), vec![self.history_section()], shown);
+    }
+
+    fn history_section(&self) -> library::Section {
+        let (places, remove, clear) = (self.places.clone(), self.places.clone(), self.places.clone());
+        let weak = self.weak.clone();
+        library::Section {
+            name: "history",
+            title: "Historial",
+            load: Box::new(move |filter: &str, show: library::Show| {
+                show(places.recent(filter, 500).into_iter().map(item).collect())
+            }),
+            remove: Box::new(move |url: &str| remove.forget(url)),
+            activate: Box::new(move |url: &str| {
+                if let Some(m) = weak.upgrade() {
+                    m.open_address(url);
+                }
+            }),
+            clear: Some(("Borrar todo el historial", Box::new(move || clear.clear()))),
+        }
     }
 
     // ── Permissions ─────────────────────────────────────────────────────────────
@@ -975,7 +1042,7 @@ impl TabManager {
                 } else {
                     tab.search.replace(None);
                     tab.set_dormant(Snapshot::default());
-                    tab.url_entry.set_text("");
+                    tab.set_address("");
                     page.set_title("Nueva pestaña");
                     page.set_loading(false);
                 }
@@ -1002,7 +1069,11 @@ impl TabManager {
                 if let (Some(m), Some(t), Some(uri)) = (m.upgrade(), t.upgrade(), wv.uri()) {
                     // En las páginas de estado la barra conserva la consulta; en el modo lectura, la URL original.
                     if uri != SEARCH_PAGE && uri != reader::PAGE {
-                        t.url_entry.set_text(&uri);
+                        t.set_address(&uri);
+                    }
+                    // Pages that change their address without loading (single-page apps).
+                    if !wv.is_loading() {
+                        m.record_visit(wv, &t);
                     }
                     m.bus.emit(TabEvent::Navigated { id: t.id, uri: uri.to_string() });
                 }
@@ -1015,6 +1086,9 @@ impl TabManager {
                 let title = wv.title().map(|s| s.to_string()).unwrap_or_default();
                 if let Some(p) = t.page.borrow().as_ref() {
                     p.set_title(if title.is_empty() { "Sin título" } else { &title });
+                }
+                if let Some(uri) = wv.uri().filter(|u| t.recorded.borrow().as_str() == u.as_str()) {
+                    m.places.set_title(&uri, &title);
                 }
                 m.bus.emit(TabEvent::TitleChanged { id: t.id, title });
             });
@@ -1062,6 +1136,9 @@ impl TabManager {
                 // The history is complete once the page has loaded.
                 if let (LoadEvent::Finished, Some(m)) = (event, m.upgrade()) {
                     m.session_changed();
+                    if let Some(t) = t.upgrade() {
+                        m.record_visit(wv, &t);
+                    }
                 }
                 if let Some(t) = t.upgrade() {
                     t.back.set_sensitive(wv.can_go_back());
@@ -1167,4 +1244,9 @@ fn announce_notification_permissions(store: Rc<permissions::Store>) {
             &blocked.iter().collect::<Vec<_>>(),
         );
     });
+}
+
+fn item(place: Place) -> library::Item {
+    let title = if place.title.is_empty() { place.url.clone() } else { place.title };
+    library::Item { title, detail: place.url.clone(), key: place.url }
 }

@@ -2,11 +2,14 @@ mod ai;
 mod downloads;
 mod errors;
 mod find;
+mod library;
 mod permissions;
+mod places;
 mod reader;
 mod search;
 mod selftest;
 mod session;
+mod suggest;
 mod tabs;
 mod url;
 mod zoom;
@@ -33,6 +36,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     let mgr: Rc<TabManager> = TabManager::new(tab_view.clone());
     let downloads_btn = downloads::ui::button(mgr.downloads.clone());
     let menu = gio::Menu::new();
+    menu.append(Some("Historial"), Some("win.history"));
     menu.append(Some("Reabrir pestaña cerrada"), Some("win.reopen-tab"));
     menu.append(Some("Restaurar pestañas al abrir"), Some("win.restore-session"));
     menu.append(Some("Olvidar los permisos de este sitio"), Some("win.forget-permissions"));
@@ -169,6 +173,11 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
         let m = mgr.clone();
         add("forget-permissions", Box::new(move || m.forget_site_permissions()));
     }
+    {
+        let (m, w) = (mgr.clone(), window.clone());
+        add("history", Box::new(move || m.open_library(w.upcast_ref(), "history")));
+    }
+    app.set_accels_for_action("win.history", &["<Control>h"]);
     app.set_accels_for_action("win.find", &["<Control>f"]);
     app.set_accels_for_action("win.find-next", &["<Control>g", "F3"]);
     app.set_accels_for_action("win.find-previous", &["<Control><Shift>g", "<Shift>F3"]);

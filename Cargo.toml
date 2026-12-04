@@ -11,3 +11,5 @@ soup = { package = "soup3", version = "0.9" }
 serde_json = "1"
 # Resumable downloads, on the libcurl of the GNOME runtime (docs/descargas.md)
 curl = { version = "0.4", default-features = false }
+# History and bookmarks, on the SQLite of the GNOME runtime
+rusqlite = "0.37"

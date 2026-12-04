@@ -68,6 +68,12 @@ pub struct Tab {
     /// Opened by a page (`target=_blank`), not by the person.
     pub opened_by_page: Cell<bool>,
     pub search: RefCell<Option<PendingSearch>>,
+    /// The next page was asked for by typing or picking its address.
+    pub typed: Cell<bool>,
+    /// Address of the visit last written to the history.
+    pub recorded: RefCell<String>,
+    /// Raised while the program writes in the address bar, so it suggests nothing.
+    pub quiet: Rc<Cell<bool>>,
     /// Última pregunta a la IA, para poder reintentarla.
     pub question: RefCell<String>,
 }
@@ -171,6 +177,9 @@ impl Tab {
             last_active: Cell::new(Instant::now()),
             opened_by_page: Cell::new(false),
             search: RefCell::new(None),
+            typed: Cell::new(false),
+            recorded: RefCell::new(String::new()),
+            quiet: Default::default(),
             question: RefCell::new(String::new()),
         };
         tab.set_hero(true);
@@ -196,6 +205,13 @@ impl Tab {
     pub fn show_zoom(&self, level: f64) {
         self.zoom.set_label(&format!("{:.0} %", level * 100.0));
         self.zoom.set_visible(!crate::zoom::is_default(level));
+    }
+
+    /// Writes in the address bar on behalf of the program.
+    pub fn set_address(&self, text: &str) {
+        self.quiet.set(true);
+        self.url_entry.set_text(text);
+        self.quiet.set(false);
     }
 
     /// Shows the progress of the load in course; while it lasts, reload becomes stop.
@@ -264,7 +280,7 @@ impl Tab {
         });
         self.placeholder.set_description(snap.uri.as_deref());
         if let Some(u) = &snap.uri {
-            self.url_entry.set_text(u);
+            self.set_address(u);
         }
         let old = self.content.replace(Content::Dormant(snap));
         if let Content::Live(wv) = old {
