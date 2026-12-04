@@ -9,6 +9,7 @@
 
 use super::event::TabId;
 use crate::find::FindBar;
+use crate::permissions::PermissionBar;
 use adw::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -54,6 +55,8 @@ pub struct Tab {
     /// Load progress, shown only while the page loads.
     progress: gtk::ProgressBar,
     pub find: Rc<FindBar>,
+    /// Asks about what the page wants to use.
+    pub permissions: Rc<PermissionBar>,
     inputs: adw::Clamp,
     ai_row: gtk::Box,
     hero_title: gtk::Label,
@@ -129,6 +132,9 @@ impl Tab {
         let progress = gtk::ProgressBar::builder().css_classes(["osd"]).visible(false).build();
         root.append(&progress);
 
+        let permissions = PermissionBar::new();
+        root.append(&permissions.root);
+
         let find = FindBar::new();
         root.append(&find.root);
 
@@ -154,6 +160,7 @@ impl Tab {
             zoom,
             progress,
             find,
+            permissions,
             inputs,
             ai_row,
             hero_title,
@@ -246,6 +253,7 @@ impl Tab {
     /// Pasa a `Dormant`: quita el WebView y suelta la última referencia → WebKit libera el proceso.
     pub fn set_dormant(&self, snap: Snapshot) {
         self.find.close();
+        self.permissions.cancel();
         self.show_zoom(1.0);
         self.show_loading(false, 0.0);
         self.set_hero(snap.uri.is_none() && snap.session.is_none());

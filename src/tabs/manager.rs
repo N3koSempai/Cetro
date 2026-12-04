@@ -15,6 +15,7 @@ use super::tab::{PendingSearch, Snapshot, Tab};
 use crate::ai::Action;
 use crate::downloads::{self, Downloads};
 use crate::errors::{self, ErrorPage};
+use crate::permissions;
 use crate::reader;
 use crate::search::{self, search_url, SearchService};
 use crate::url::{classify, is_restorable, Input};
@@ -28,7 +29,7 @@ use webkit6::prelude::*;
 use webkit6::{
     CookiePersistentStorage, LoadEvent, MediaError, NavigationPolicyDecision, NavigationType,
     NetworkError, NetworkSession, PolicyDecisionType, PolicyError, ResponsePolicyDecision,
-    Settings, UserContentManager, WebProcessTerminationReason, WebView,
+    SecurityOrigin, Settings, UserContentManager, WebProcessTerminationReason, WebView,
 };
 
 /// Instancias distintas que se prueban como máximo en una búsqueda.
@@ -76,6 +77,8 @@ impl Shared {
         }
         let settings = Settings::new();
         settings.set_enable_developer_extras(true);
+        // Needed for camera and microphone requests to reach the permission bar.
+        settings.set_enable_media_stream(true);
         // Two-finger swipe to go back and forward.
         settings.set_enable_back_forward_navigation_gestures(true);
         Self {
@@ -99,6 +102,7 @@ pub struct TabManager {
     policy: Policy,
     pub downloads: Rc<Downloads>,
     zoom: zoom::Store,
+    permissions: Rc<permissions::Store>,
     pub(super) session_state: SessionState,
     pub bus: Rc<EventBus>,
     weak: Weak<TabManager>,
@@ -108,11 +112,14 @@ impl TabManager {
     pub fn new(tab_view: adw::TabView) -> Rc<Self> {
         let shared = Shared::new();
         let downloads = Downloads::new(shared.session.clone(), &data_dir());
+        let permissions = Rc::new(permissions::Store::load(data_dir().join("permissions")));
+        announce_notification_permissions(permissions.clone());
         let mgr = Rc::new_cyclic(|weak| Self {
             tab_view,
             shared,
             downloads,
             zoom: zoom::Store::load(data_dir().join("zoom")),
+            permissions,
             tabs: RefCell::new(Vec::new()),
             session_state: Default::default(),
             home: Rc::new(Tab::new(TabId(0))),
@@ -708,6 +715,9 @@ impl TabManager {
         }
         self.current.set(Some(tab.id));
         tab.last_active.set(now);
+        if let Some(page) = tab.page.borrow().as_ref() {
+            page.set_needs_attention(false);
+        }
         if tab.has_content() {
             self.ensure_live(&tab);
         }
@@ -800,6 +810,42 @@ impl TabManager {
             gesture.set_state(gtk::EventSequenceState::Claimed);
         });
         wv.add_controller(click);
+    }
+
+    // ── Permissions ─────────────────────────────────────────────────────────────
+
+    fn watch_permissions(&self, wv: &WebView, tab: &Rc<Tab>) {
+        let (store, t) = (self.permissions.clone(), Rc::downgrade(tab));
+        wv.connect_permission_request(move |wv, request| {
+            let Some(tab) = t.upgrade() else { return false };
+            let uri = wv.uri().unwrap_or_default();
+            let (handled, asked) = tab.permissions.request(request, &uri, &store);
+            // A question in a tab out of sight is pointed out in the tab bar.
+            if let Some(page) = tab.page.borrow().as_ref().filter(|p| asked && !p.is_selected()) {
+                page.set_needs_attention(true);
+            }
+            handled
+        });
+        let store = self.permissions.clone();
+        wv.connect_query_permission_state(move |_, query| {
+            let (Some(origin), Some(name)) = (query.security_origin(), query.name()) else { return false };
+            query.finish(store.state(&origin.to_str(), &name));
+            true
+        });
+        let t = Rc::downgrade(tab);
+        wv.connect_load_changed(move |_, event| {
+            if let (LoadEvent::Committed, Some(t)) = (event, t.upgrade()) {
+                t.permissions.cancel();
+            }
+        });
+    }
+
+    /// Forgets what was answered to the site on screen and loads it again.
+    pub fn forget_site_permissions(&self) {
+        let Some(wv) = self.active_view().webview() else { return };
+        let Some(origin) = wv.uri().and_then(|u| permissions::secure_origin(&u)) else { return };
+        self.permissions.forget(&origin);
+        wv.reload();
     }
 
     /// Detecta si la instancia elegida falla (error de red, TLS o HTTP) para probar otra.
@@ -1031,6 +1077,7 @@ impl TabManager {
         // After the search: a failed instance is replaced instead of shown.
         watch_errors(&wv);
         tab.find.attach(&wv);
+        self.watch_permissions(&wv, tab);
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
             wv.connect_load_changed(|wv, ev| {
@@ -1103,5 +1150,21 @@ fn watch_errors(wv: &WebView) {
         let uri = wv.uri().map(|u| u.to_string()).unwrap_or_default();
         let page = ErrorPage { title: "La página ha fallado", detail: detail.to_string() };
         wv.load_alternate_html(&errors::render(&page, &uri), &uri, None);
+    });
+}
+
+/// Tells each new web process what was already answered, so `Notification.permission` is right.
+fn announce_notification_permissions(store: Rc<permissions::Store>) {
+    let Some(context) = webkit6::WebContext::default() else { return };
+    context.connect_initialize_notification_permissions(move |context| {
+        let (allowed, blocked) = store.origins(permissions::Kind::Notifications);
+        let parse = |origins: Vec<String>| -> Vec<SecurityOrigin> {
+            origins.iter().map(|o| SecurityOrigin::for_uri(o)).collect()
+        };
+        let (allowed, blocked) = (parse(allowed), parse(blocked));
+        context.initialize_notification_permissions(
+            &allowed.iter().collect::<Vec<_>>(),
+            &blocked.iter().collect::<Vec<_>>(),
+        );
     });
 }

@@ -2,6 +2,7 @@ mod ai;
 mod downloads;
 mod errors;
 mod find;
+mod permissions;
 mod reader;
 mod search;
 mod selftest;
@@ -34,6 +35,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     let menu = gio::Menu::new();
     menu.append(Some("Reabrir pestaña cerrada"), Some("win.reopen-tab"));
     menu.append(Some("Restaurar pestañas al abrir"), Some("win.restore-session"));
+    menu.append(Some("Olvidar los permisos de este sitio"), Some("win.forget-permissions"));
     let menu_btn = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).primary(true).build();
     menu_btn.set_tooltip_text(Some("Menú"));
     header.pack_end(&menu_btn);
@@ -162,6 +164,10 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
         let m = mgr.clone();
         add(name, Box::new(move || m.navigate(action)));
         app.set_accels_for_action(&format!("win.{name}"), keys);
+    }
+    {
+        let m = mgr.clone();
+        add("forget-permissions", Box::new(move || m.forget_site_permissions()));
     }
     app.set_accels_for_action("win.find", &["<Control>f"]);
     app.set_accels_for_action("win.find-next", &["<Control>g", "F3"]);
