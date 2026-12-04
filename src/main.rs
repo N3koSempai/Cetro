@@ -14,6 +14,7 @@ use gtk::{gio, glib};
 use std::cell::RefCell;
 use std::rc::Rc;
 use tabs::TabManager;
+use webkit6::prelude::*;
 
 const APP_ID: &str = "io.github.N3koSempai.Cetro";
 
@@ -149,6 +150,17 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     for (name, zoom_in) in [("zoom-in", Some(true)), ("zoom-out", Some(false)), ("zoom-reset", None)] {
         let m = mgr.clone();
         add(name, Box::new(move || m.zoom(zoom_in)));
+    }
+    let navigation: [(&str, fn(&webkit6::WebView), &[&str]); 4] = [
+        ("back", |wv| wv.go_back(), &["<Alt>Left", "<Alt>KP_Left", "Back"]),
+        ("forward", |wv| wv.go_forward(), &["<Alt>Right", "<Alt>KP_Right", "Forward"]),
+        ("reload", |wv| wv.reload(), &["<Control>r", "F5", "Refresh"]),
+        ("reload-hard", |wv| wv.reload_bypass_cache(), &["<Control><Shift>r", "<Control>F5", "<Shift>F5"]),
+    ];
+    for (name, action, keys) in navigation {
+        let m = mgr.clone();
+        add(name, Box::new(move || m.navigate(action)));
+        app.set_accels_for_action(&format!("win.{name}"), keys);
     }
     app.set_accels_for_action("win.find", &["<Control>f"]);
     app.set_accels_for_action("win.find-next", &["<Control>g", "F3"]);

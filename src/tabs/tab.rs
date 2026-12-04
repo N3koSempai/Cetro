@@ -51,6 +51,8 @@ pub struct Tab {
     pub reader: gtk::Button,
     /// Zoom level of the page, shown only when it is not 100 %; clicking resets it.
     pub zoom: gtk::Button,
+    /// Load progress, shown only while the page loads.
+    progress: gtk::ProgressBar,
     pub find: Rc<FindBar>,
     inputs: adw::Clamp,
     ai_row: gtk::Box,
@@ -88,6 +90,9 @@ impl Tab {
         let reload = gtk::Button::from_icon_name("view-refresh-symbolic");
         let reader = gtk::Button::from_icon_name("format-justify-left-symbolic");
         reader.set_tooltip_text(Some("Modo lectura (solo texto)"));
+        back.set_tooltip_text(Some("Atrás (Alt+←)"));
+        forward.set_tooltip_text(Some("Adelante (Alt+→)"));
+        reload.set_tooltip_text(Some("Recargar (Ctrl+R)"));
         back.set_sensitive(false);
         forward.set_sensitive(false);
         let url_entry = gtk::Entry::builder()
@@ -121,6 +126,9 @@ impl Tab {
         let inputs = adw::Clamp::builder().child(&inputs_box).build();
         root.append(&inputs);
 
+        let progress = gtk::ProgressBar::builder().css_classes(["osd"]).visible(false).build();
+        root.append(&progress);
+
         let find = FindBar::new();
         root.append(&find.root);
 
@@ -144,6 +152,7 @@ impl Tab {
             reload,
             reader,
             zoom,
+            progress,
             find,
             inputs,
             ai_row,
@@ -180,6 +189,19 @@ impl Tab {
     pub fn show_zoom(&self, level: f64) {
         self.zoom.set_label(&format!("{:.0} %", level * 100.0));
         self.zoom.set_visible(!crate::zoom::is_default(level));
+    }
+
+    /// Shows the progress of the load in course; while it lasts, reload becomes stop.
+    pub fn show_loading(&self, loading: bool, progress: f64) {
+        self.progress.set_fraction(progress);
+        self.progress.set_visible(loading && progress < 1.0);
+        let (icon, tip) = if loading {
+            ("process-stop-symbolic", "Detener")
+        } else {
+            ("view-refresh-symbolic", "Recargar (Ctrl+R)")
+        };
+        self.reload.set_icon_name(icon);
+        self.reload.set_tooltip_text(Some(tip));
     }
 
     pub fn is_live(&self) -> bool {
@@ -225,6 +247,7 @@ impl Tab {
     pub fn set_dormant(&self, snap: Snapshot) {
         self.find.close();
         self.show_zoom(1.0);
+        self.show_loading(false, 0.0);
         self.set_hero(snap.uri.is_none() && snap.session.is_none());
         self.placeholder.set_title(if snap.title.is_empty() {
             "Nueva pestaña"

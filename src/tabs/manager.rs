@@ -75,6 +75,8 @@ impl Shared {
         }
         let settings = Settings::new();
         settings.set_enable_developer_extras(true);
+        // Two-finger swipe to go back and forward.
+        settings.set_enable_back_forward_navigation_gestures(true);
         Self {
             session,
             user_content: UserContentManager::new(),
@@ -753,7 +755,7 @@ impl TabManager {
         for (btn, action) in [
             (&tab.back, WebView::go_back as fn(&WebView)),
             (&tab.forward, WebView::go_forward),
-            (&tab.reload, WebView::reload),
+            (&tab.reload, reload_or_stop),
         ] {
             let t = weak_t.clone();
             btn.connect_clicked(move |_| {
@@ -762,6 +764,41 @@ impl TabManager {
                 }
             });
         }
+    }
+
+    // ── Navigation ──────────────────────────────────────────────────────────────
+
+    /// Applies `action` to the visible page, if there is one.
+    pub fn navigate(&self, action: fn(&WebView)) {
+        if let Some(wv) = self.active_view().webview() {
+            action(&wv);
+        }
+    }
+
+    /// Progress bar and the side buttons of the mouse.
+    fn watch_navigation(&self, wv: &WebView, tab: &Rc<Tab>) {
+        let t = Rc::downgrade(tab);
+        let show = move |wv: &WebView| {
+            if let Some(t) = t.upgrade() {
+                t.show_loading(wv.is_loading(), wv.estimated_load_progress());
+            }
+        };
+        wv.connect_estimated_load_progress_notify(show.clone());
+        wv.connect_is_loading_notify(show);
+
+        // Buttons 8 and 9 are back and forward; WebKitGTK leaves them to the application.
+        let click = gtk::GestureClick::builder().button(0).propagation_phase(gtk::PropagationPhase::Capture).build();
+        let view = wv.downgrade();
+        click.connect_pressed(move |gesture, _, _, _| {
+            let Some(wv) = view.upgrade() else { return };
+            match gesture.current_button() {
+                8 => wv.go_back(),
+                9 => wv.go_forward(),
+                _ => return,
+            }
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+        });
+        wv.add_controller(click);
     }
 
     /// Detecta si la instancia elegida falla (error de red, TLS o HTTP) para probar otra.
@@ -989,6 +1026,7 @@ impl TabManager {
         self.watch_actions(&wv, tab);
         self.watch_downloads(&wv);
         self.watch_zoom(&wv, tab);
+        self.watch_navigation(&wv, tab);
         tab.find.attach(&wv);
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
@@ -1017,5 +1055,13 @@ impl TabManager {
             });
         }
         wv
+    }
+}
+
+fn reload_or_stop(wv: &WebView) {
+    if wv.is_loading() {
+        wv.stop_loading();
+    } else {
+        wv.reload();
     }
 }
