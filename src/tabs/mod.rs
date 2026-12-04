@@ -5,6 +5,7 @@
 pub mod event;
 mod manager;
 pub mod policy;
+mod session;
 mod tab;
 
-pub use manager::TabManager;
+pub use manager::{data_dir, TabManager};

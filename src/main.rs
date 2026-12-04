@@ -4,6 +4,7 @@ mod find;
 mod reader;
 mod search;
 mod selftest;
+mod session;
 mod tabs;
 mod url;
 mod zoom;
@@ -28,6 +29,12 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
 
     let mgr: Rc<TabManager> = TabManager::new(tab_view.clone());
     let downloads_btn = downloads::ui::button(mgr.downloads.clone());
+    let menu = gio::Menu::new();
+    menu.append(Some("Reabrir pestaña cerrada"), Some("win.reopen-tab"));
+    menu.append(Some("Restaurar pestañas al abrir"), Some("win.restore-session"));
+    let menu_btn = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).primary(true).build();
+    menu_btn.set_tooltip_text(Some("Menú"));
+    header.pack_end(&menu_btn);
     header.pack_end(&downloads_btn);
 
     // Sin pestañas se muestra el hero; con pestañas, la vista de pestañas y su barra.
@@ -49,6 +56,14 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
         .content(&toolbar)
         .build();
     mgr.downloads.set_parent(&window);
+    // Before the confirmation below, which can stop the signal.
+    {
+        let m = mgr.clone();
+        window.connect_close_request(move |_| {
+            m.close_session();
+            glib::Propagation::Proceed
+        });
+    }
     confirm_close_while_downloading(&window, mgr.downloads.clone());
 
     {
@@ -141,18 +156,28 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     app.set_accels_for_action("win.zoom-in", &["<Control>plus", "<Control>equal", "<Control>KP_Add"]);
     app.set_accels_for_action("win.zoom-out", &["<Control>minus", "<Control>KP_Subtract"]);
     app.set_accels_for_action("win.zoom-reset", &["<Control>0", "<Control>KP_0"]);
+    app.set_accels_for_action("win.reopen-tab", &["<Control><Shift>t"]);
     app.set_accels_for_action("win.downloads", &["<Control>j"]);
     app.set_accels_for_action("win.new-tab", &["<Control>t"]);
     app.set_accels_for_action("win.close-tab", &["<Control>w"]);
     app.set_accels_for_action("win.focus-url", &["<Control>l"]);
     app.set_accels_for_action("win.focus-ai", &["<Control>k"]);
 
+    // Diagnostic runs leave the saved session alone.
+    let restored = !is_diagnostic() && mgr.start_session(tabs::data_dir().join("session"));
+    mgr.session_actions(&window);
+
     // Pestaña inicial
     match start {
+        Some(text) if restored => {
+            let tab = mgr.open(None, true);
+            mgr.submit_url(&tab, &text);
+        }
         Some(text) => {
             let home = mgr.home().clone();
             mgr.submit_url(&home, &text);
         }
+        None if restored => {}
         None => {
             mgr.home().ai_entry.grab_focus();
         }
@@ -199,12 +224,16 @@ fn confirm_close_while_downloading(window: &adw::ApplicationWindow, downloads: R
     });
 }
 
+/// Modes that run once and depend on their environment.
+fn is_diagnostic() -> bool {
+    ["CETRO_ASK", "CETRO_SELFTEST"].iter().any(|v| std::env::var_os(v).is_some())
+}
+
 fn main() -> glib::ExitCode {
     // One process owns the profile: later launches hand their address to it. The diagnostic modes
     // keep their own process, since they depend on its environment.
-    let diagnostic = ["CETRO_ASK", "CETRO_SELFTEST"].iter().any(|v| std::env::var_os(v).is_some());
     let mut flags = gio::ApplicationFlags::HANDLES_COMMAND_LINE;
-    if diagnostic {
+    if is_diagnostic() {
         flags |= gio::ApplicationFlags::NON_UNIQUE;
     }
     let app = adw::Application::builder().application_id(APP_ID).flags(flags).build();

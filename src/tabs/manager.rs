@@ -10,6 +10,7 @@
 
 use super::event::{EventBus, TabEvent, TabId};
 use super::policy::{select_victims, Candidate, Policy, Pressure};
+use super::session::SessionState;
 use super::tab::{PendingSearch, Snapshot, Tab};
 use crate::ai::Action;
 use crate::downloads::{self, Downloads};
@@ -35,7 +36,7 @@ const MAX_SEARCH_ATTEMPTS: usize = 3;
 const SEARCH_PAGE: &str = "cetro://search/";
 const AI_PAGE: &str = "cetro://ai/";
 
-fn data_dir() -> std::path::PathBuf {
+pub fn data_dir() -> std::path::PathBuf {
     glib::user_data_dir().join("cetro-browser")
 }
 
@@ -95,6 +96,7 @@ pub struct TabManager {
     policy: Policy,
     pub downloads: Rc<Downloads>,
     zoom: zoom::Store,
+    pub(super) session_state: SessionState,
     pub bus: Rc<EventBus>,
     weak: Weak<TabManager>,
 }
@@ -109,6 +111,7 @@ impl TabManager {
             downloads,
             zoom: zoom::Store::load(data_dir().join("zoom")),
             tabs: RefCell::new(Vec::new()),
+            session_state: Default::default(),
             home: Rc::new(Tab::new(TabId(0))),
             next_id: Cell::new(1),
             search: SearchService::new(),
@@ -131,6 +134,27 @@ impl TabManager {
 
     pub fn ids(&self) -> Vec<TabId> {
         self.tabs.borrow().iter().map(|t| t.id).collect()
+    }
+
+    pub(super) fn weak(&self) -> Weak<TabManager> {
+        self.weak.clone()
+    }
+
+    pub(super) fn tab_view(&self) -> &adw::TabView {
+        &self.tab_view
+    }
+
+    /// Tabs as the tab bar shows them.
+    pub(super) fn tabs_in_order(&self) -> Vec<Rc<Tab>> {
+        (0..self.tab_view.n_pages()).filter_map(|i| self.find_by_page(&self.tab_view.nth_page(i))).collect()
+    }
+
+    /// Selects a tab and wakes it.
+    pub(super) fn show(&self, tab: &Tab) {
+        let Some(page) = tab.page.borrow().clone() else { return };
+        self.tab_view.set_selected_page(&page);
+        // No notification if it was already selected.
+        self.on_selected(Some(page));
     }
 
     pub fn current_tab(&self) -> Option<Rc<Tab>> {
@@ -206,7 +230,9 @@ impl TabManager {
         if let Some(snap) = snap {
             if let Some(state) = &snap.session {
                 wv.restore_session_state(state);
-                if let Some(item) = wv.back_forward_list().and_then(|l| l.current_item()) {
+                // A tab saved while loading has an address its history does not reach yet.
+                let item = wv.back_forward_list().and_then(|l| l.current_item());
+                if let Some(item) = item.filter(|i| snap.uri.as_deref().is_none_or(|u| i.uri().is_some_and(|i| i == u))) {
                     wv.go_to_back_forward_list_item(&item);
                     restored = true;
                 }
@@ -647,9 +673,10 @@ impl TabManager {
             }
         });
         let weak = self.weak.clone();
-        self.tab_view.connect_page_detached(move |_, page, _| {
+        self.tab_view.connect_page_detached(move |_, page, position| {
             if let Some(m) = weak.upgrade() {
                 if let Some(tab) = m.find_by_page(page) {
+                    m.remember_closed(&tab, position);
                     m.tabs.borrow_mut().retain(|t| t.id != tab.id);
                     if m.current.get() == Some(tab.id) {
                         m.current.set(None);
@@ -661,6 +688,10 @@ impl TabManager {
     }
 
     fn on_selected(&self, page: Option<adw::TabPage>) {
+        // While restoring, the tab view selects the first page on its own: it must stay asleep.
+        if self.session_state.restoring.get() {
+            return;
+        }
         let now = Instant::now();
         // La que se deja empieza a contar su inactividad desde ahora.
         if let Some(prev) = self.current_tab() {
@@ -942,8 +973,12 @@ impl TabManager {
             });
         }
         {
-            let t = weak_t.clone();
-            wv.connect_load_changed(move |wv, _| {
+            let (m, t) = (weak_m.clone(), weak_t.clone());
+            wv.connect_load_changed(move |wv, event| {
+                // The history is complete once the page has loaded.
+                if let (LoadEvent::Finished, Some(m)) = (event, m.upgrade()) {
+                    m.session_changed();
+                }
                 if let Some(t) = t.upgrade() {
                     t.back.set_sensitive(wv.can_go_back());
                     t.forward.set_sensitive(wv.can_go_forward());

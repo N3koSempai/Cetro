@@ -193,6 +193,14 @@ impl Tab {
         }
     }
 
+    /// Reads the saved state of a sleeping tab.
+    pub fn with_snapshot<T>(&self, read: impl FnOnce(&Snapshot) -> Option<T>) -> Option<T> {
+        match &*self.content.borrow() {
+            Content::Dormant(s) => read(s),
+            Content::Live(_) => None,
+        }
+    }
+
     /// ¿Hay algo que cargar al despertar (URI o historial)?
     pub fn has_content(&self) -> bool {
         match &*self.content.borrow() {
