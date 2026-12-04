@@ -16,6 +16,7 @@ use crate::ai::Action;
 use crate::downloads::{self, Downloads};
 use crate::errors::{self, ErrorPage};
 use crate::library;
+use crate::passwords::Passwords;
 use crate::permissions;
 use crate::places::{self, Place, Places, Visit};
 use crate::reader;
@@ -107,6 +108,7 @@ pub struct TabManager {
     zoom: zoom::Store,
     permissions: Rc<permissions::Store>,
     places: Rc<Places>,
+    pub passwords: Rc<Passwords>,
     pub(super) session_state: SessionState,
     pub bus: Rc<EventBus>,
     weak: Weak<TabManager>,
@@ -118,6 +120,8 @@ impl TabManager {
         let downloads = Downloads::new(shared.session.clone(), &data_dir());
         let permissions = Rc::new(permissions::Store::load(data_dir().join("permissions")));
         announce_notification_permissions(permissions.clone());
+        let passwords = Passwords::new(data_dir().join("passwords"));
+        passwords.watch(&shared.user_content);
         let mgr = Rc::new_cyclic(|weak| Self {
             tab_view,
             shared,
@@ -125,6 +129,7 @@ impl TabManager {
             zoom: zoom::Store::load(data_dir().join("zoom")),
             permissions,
             places: Rc::new(Places::open(&data_dir().join("places.sqlite"))),
+            passwords,
             tabs: RefCell::new(Vec::new()),
             session_state: Default::default(),
             home: Rc::new(Tab::new(TabId(0))),
@@ -889,7 +894,46 @@ impl TabManager {
 
     /// The window of saved data, on the section `shown`.
     pub fn open_library(&self, parent: &gtk::Window, shown: &str) {
-        library::open(Some(parent), vec![self.bookmarks_section(), self.history_section()], shown);
+        let sections = vec![self.bookmarks_section(), self.history_section(), self.passwords_section()];
+        library::open(Some(parent), sections, shown);
+    }
+
+    fn passwords_section(&self) -> library::Section {
+        let (load, remove, copy) = (self.passwords.clone(), self.passwords.clone(), self.passwords.clone());
+        library::Section {
+            name: "passwords",
+            title: "Contraseñas",
+            load: Box::new(move |filter: &str, show: library::Show| {
+                let (passwords, filter) = (load.clone(), filter.to_lowercase());
+                glib::spawn_future_local(async move {
+                    let saved = passwords.logins(None).await.into_iter().map(|(origin, username)| library::Item {
+                        title: if username.is_empty() { "(sin usuario)".into() } else { username.clone() },
+                        detail: format!("{origin} · clic para copiar la contraseña"),
+                        key: format!("{origin}\n{username}"),
+                    });
+                    let never = passwords.never_saved().into_iter().map(|origin| library::Item {
+                        title: "No guardar nunca".into(),
+                        detail: origin.clone(),
+                        key: format!("never\n{origin}"),
+                    });
+                    let matches = |i: &library::Item| {
+                        filter.is_empty() || format!("{} {}", i.title, i.detail).to_lowercase().contains(&filter)
+                    };
+                    show(saved.chain(never).filter(matches).collect());
+                });
+            }),
+            remove: Box::new(move |key: &str| match key.split_once('\n') {
+                Some(("never", origin)) => remove.offer_again(origin),
+                Some((origin, username)) => remove.forget(origin, username),
+                None => {}
+            }),
+            activate: Box::new(move |key: &str| {
+                if let Some((origin, username)) = key.split_once('\n').filter(|(o, _)| *o != "never") {
+                    copy.copy(origin.to_string(), username.to_string());
+                }
+            }),
+            clear: None,
+        }
     }
 
     fn bookmarks_section(&self) -> library::Section {
@@ -933,6 +977,31 @@ impl TabManager {
             }),
             clear: Some(("Borrar todo el historial", Box::new(move || clear.clear()))),
         }
+    }
+
+    // ── Saved logins ────────────────────────────────────────────────────────────
+
+    /// Offers the logins saved for the site once its page is there.
+    fn watch_logins(&self, wv: &WebView, tab: &Rc<Tab>) {
+        let (passwords, t) = (self.passwords.clone(), Rc::downgrade(tab));
+        wv.connect_load_changed(move |wv, event| {
+            let Some(tab) = t.upgrade() else { return };
+            match event {
+                LoadEvent::Committed => tab.logins.set_visible(false),
+                LoadEvent::Finished => {
+                    let Some(origin) = wv.uri().and_then(|u| permissions::secure_origin(&u)) else { return };
+                    let (passwords, wv, t) = (passwords.clone(), wv.clone(), Rc::downgrade(&tab));
+                    glib::spawn_future_local(async move {
+                        let logins = passwords.logins(Some(&origin)).await;
+                        let current = wv.uri().and_then(|u| permissions::secure_origin(&u));
+                        if let Some(tab) = t.upgrade().filter(|_| current.as_deref() == Some(origin.as_str())) {
+                            show_logins(&tab, &passwords, &wv, logins);
+                        }
+                    });
+                }
+                _ => {}
+            }
+        });
     }
 
     // ── Permissions ─────────────────────────────────────────────────────────────
@@ -1211,6 +1280,7 @@ impl TabManager {
         // After the search: a failed instance is replaced instead of shown.
         watch_errors(&wv);
         tab.find.attach(&wv);
+        self.watch_logins(&wv, tab);
         self.watch_permissions(&wv, tab);
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
@@ -1306,4 +1376,26 @@ fn announce_notification_permissions(store: Rc<permissions::Store>) {
 fn item(place: Place) -> library::Item {
     let title = if place.title.is_empty() { place.url.clone() } else { place.title };
     library::Item { title, detail: place.url.clone(), key: place.url }
+}
+
+/// Fills the key button of the tab with one entry per saved login.
+fn show_logins(tab: &Tab, passwords: &Rc<Passwords>, wv: &WebView, logins: Vec<(String, String)>) {
+    tab.logins.set_visible(!logins.is_empty());
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    let popover = gtk::Popover::builder().child(&list).build();
+    for (origin, username) in logins {
+        let label = if username.is_empty() { "(sin usuario)" } else { &username };
+        let button = gtk::Button::builder().label(label).css_classes(["flat"]).build();
+        let (passwords, view, menu) = (passwords.clone(), wv.downgrade(), popover.downgrade());
+        button.connect_clicked(move |_| {
+            if let Some(menu) = menu.upgrade() {
+                menu.popdown();
+            }
+            if let Some(wv) = view.upgrade() {
+                passwords.fill(&wv, origin.clone(), username.clone());
+            }
+        });
+        list.append(&button);
+    }
+    tab.logins.set_popover(Some(&popover));
 }

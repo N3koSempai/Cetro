@@ -3,6 +3,7 @@ mod downloads;
 mod errors;
 mod find;
 mod library;
+mod passwords;
 mod permissions;
 mod places;
 mod reader;
@@ -40,6 +41,8 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     menu.append(Some("Historial"), Some("win.history"));
     menu.append(Some("Reabrir pestaña cerrada"), Some("win.reopen-tab"));
     menu.append(Some("Restaurar pestañas al abrir"), Some("win.restore-session"));
+    menu.append(Some("Contraseñas"), Some("win.passwords"));
+    menu.append(Some("Ofrecer guardar contraseñas"), Some("win.save-passwords"));
     menu.append(Some("Olvidar los permisos de este sitio"), Some("win.forget-permissions"));
     let menu_btn = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).primary(true).build();
     menu_btn.set_tooltip_text(Some("Menú"));
@@ -55,6 +58,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
     toolbar.add_top_bar(&tab_bar);
+    toolbar.add_top_bar(&mgr.passwords.bar);
     toolbar.set_content(Some(&stack));
 
     let window = adw::ApplicationWindow::builder()
@@ -189,6 +193,21 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
         add("bookmark", Box::new(move || m.bookmark_current()));
     }
     app.set_accels_for_action("win.bookmark", &["<Control>d"]);
+    {
+        let (m, w) = (mgr.clone(), window.clone());
+        add("passwords", Box::new(move || m.open_library(w.upcast_ref(), "passwords")));
+    }
+    {
+        let offers = mgr.passwords.offers_to_save().to_variant();
+        let action = gio::SimpleAction::new_stateful("save-passwords", None, &offers);
+        let passwords = mgr.passwords.clone();
+        action.connect_activate(move |action, _| {
+            let on = !passwords.offers_to_save();
+            passwords.set_offers_to_save(on);
+            action.set_state(&on.to_variant());
+        });
+        window.add_action(&action);
+    }
     app.set_accels_for_action("win.find", &["<Control>f"]);
     app.set_accels_for_action("win.find-next", &["<Control>g", "F3"]);
     app.set_accels_for_action("win.find-previous", &["<Control><Shift>g", "<Shift>F3"]);

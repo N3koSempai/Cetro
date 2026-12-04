@@ -639,6 +639,32 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/libsecret/libsecret-0.9.0.crate",
+        "sha256": "b531fb2284b303e0f6d214043e641e5da56053a886413c726e69384f9c8d2335",
+        "dest": "cargo/vendor/libsecret-0.9.0"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"b531fb2284b303e0f6d214043e641e5da56053a886413c726e69384f9c8d2335\", \"files\": {}}",
+        "dest": "cargo/vendor/libsecret-0.9.0",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/libsecret-sys/libsecret-sys-0.9.0.crate",
+        "sha256": "80477411ab81517171559cbb6d48fc024122df02787551ada766c709ffa2859a",
+        "dest": "cargo/vendor/libsecret-sys-0.9.0"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"80477411ab81517171559cbb6d48fc024122df02787551ada766c709ffa2859a\", \"files\": {}}",
+        "dest": "cargo/vendor/libsecret-sys-0.9.0",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/libsqlite3-sys/libsqlite3-sys-0.35.0.crate",
         "sha256": "133c182a6a2c87864fe97778797e46c7e999672690dc9fa3ee8e241aa4a9c13f",
         "dest": "cargo/vendor/libsqlite3-sys-0.35.0"

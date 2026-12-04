@@ -52,6 +52,8 @@ pub struct Tab {
     pub reader: gtk::Button,
     /// Whether the page is bookmarked; clicking changes it.
     pub star: gtk::Button,
+    /// Saved logins of the site, shown only when there are some.
+    pub logins: gtk::MenuButton,
     /// Zoom level of the page, shown only when it is not 100 %; clicking resets it.
     pub zoom: gtk::Button,
     /// Load progress, shown only while the page loads.
@@ -106,6 +108,8 @@ impl Tab {
         reload.set_tooltip_text(Some("Recargar (Ctrl+R)"));
         let star = gtk::Button::from_icon_name("non-starred-symbolic");
         star.set_tooltip_text(Some("Añadir o quitar marcador (Ctrl+D)"));
+        let logins = gtk::MenuButton::builder().icon_name("dialog-password-symbolic").visible(false).build();
+        logins.set_tooltip_text(Some("Rellenar una contraseña guardada"));
         back.set_sensitive(false);
         forward.set_sensitive(false);
         let url_entry = gtk::Entry::builder()
@@ -119,6 +123,7 @@ impl Tab {
         zoom.set_tooltip_text(Some("Restablecer el zoom (Ctrl+0)"));
         nav_row.append(&url_entry);
         nav_row.append(&zoom);
+        nav_row.append(&logins);
         nav_row.append(&star);
         nav_row.append(&reader);
 
@@ -169,6 +174,7 @@ impl Tab {
             reload,
             reader,
             star,
+            logins,
             zoom,
             progress,
             find,
@@ -283,6 +289,7 @@ impl Tab {
         self.show_zoom(1.0);
         self.show_loading(false, 0.0);
         self.show_bookmarked(false);
+        self.logins.set_visible(false);
         self.set_hero(snap.uri.is_none() && snap.session.is_none());
         self.placeholder.set_title(if snap.title.is_empty() {
             "Nueva pestaña"
