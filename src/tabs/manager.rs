@@ -775,6 +775,14 @@ impl TabManager {
         }
         {
             let (m, t) = (weak_m.clone(), weak_t.clone());
+            tab.star.connect_clicked(move |_| {
+                if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
+                    m.toggle_bookmark(&t);
+                }
+            });
+        }
+        {
+            let (m, t) = (weak_m.clone(), weak_t.clone());
             tab.zoom.connect_clicked(move |_| {
                 if let (Some(m), Some(wv)) = (m.upgrade(), t.upgrade().and_then(|t| t.webview())) {
                     m.zoom_view(&wv, None);
@@ -849,6 +857,30 @@ impl TabManager {
         tab.recorded.replace(uri);
     }
 
+    pub fn bookmark_current(&self) {
+        self.toggle_bookmark(&self.active_view());
+    }
+
+    fn toggle_bookmark(&self, tab: &Tab) {
+        let Some(wv) = tab.webview() else { return };
+        let Some(uri) = wv.uri().map(|u| u.to_string()).filter(|u| is_restorable(u)) else { return };
+        if self.places.is_bookmarked(&uri) {
+            self.places.remove_bookmark(&uri);
+        } else {
+            let title = wv.title().unwrap_or_default();
+            self.places.add_bookmark(&uri, &title, places::now());
+        }
+        self.refresh_stars();
+    }
+
+    /// The same address can be open in several tabs.
+    fn refresh_stars(&self) {
+        for tab in self.tabs.borrow().iter() {
+            let uri = tab.webview().and_then(|wv| wv.uri());
+            tab.show_bookmarked(uri.is_some_and(|u| self.places.is_bookmarked(&u)));
+        }
+    }
+
     /// Opens `url` in a new tab.
     fn open_address(&self, url: &str) {
         let tab = self.open(None, true);
@@ -857,7 +889,31 @@ impl TabManager {
 
     /// The window of saved data, on the section `shown`.
     pub fn open_library(&self, parent: &gtk::Window, shown: &str) {
-        library::open(Some(parent), vec![self.history_section()], shown);
+        library::open(Some(parent), vec![self.bookmarks_section(), self.history_section()], shown);
+    }
+
+    fn bookmarks_section(&self) -> library::Section {
+        let (places, remove) = (self.places.clone(), self.weak.clone());
+        let weak = self.weak.clone();
+        library::Section {
+            name: "bookmarks",
+            title: "Marcadores",
+            load: Box::new(move |filter: &str, show: library::Show| {
+                show(places.bookmarks(filter).into_iter().map(item).collect())
+            }),
+            remove: Box::new(move |url: &str| {
+                if let Some(m) = remove.upgrade() {
+                    m.places.remove_bookmark(url);
+                    m.refresh_stars();
+                }
+            }),
+            activate: Box::new(move |url: &str| {
+                if let Some(m) = weak.upgrade() {
+                    m.open_address(url);
+                }
+            }),
+            clear: None,
+        }
     }
 
     fn history_section(&self) -> library::Section {
@@ -1071,6 +1127,7 @@ impl TabManager {
                     if uri != SEARCH_PAGE && uri != reader::PAGE {
                         t.set_address(&uri);
                     }
+                    t.show_bookmarked(m.places.is_bookmarked(&uri));
                     // Pages that change their address without loading (single-page apps).
                     if !wv.is_loading() {
                         m.record_visit(wv, &t);

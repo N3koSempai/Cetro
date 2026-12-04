@@ -50,6 +50,8 @@ pub struct Tab {
     pub reload: gtk::Button,
     /// Modo lectura (solo texto) de la página actual; ver `crate::reader`.
     pub reader: gtk::Button,
+    /// Whether the page is bookmarked; clicking changes it.
+    pub star: gtk::Button,
     /// Zoom level of the page, shown only when it is not 100 %; clicking resets it.
     pub zoom: gtk::Button,
     /// Load progress, shown only while the page loads.
@@ -102,6 +104,8 @@ impl Tab {
         back.set_tooltip_text(Some("Atrás (Alt+←)"));
         forward.set_tooltip_text(Some("Adelante (Alt+→)"));
         reload.set_tooltip_text(Some("Recargar (Ctrl+R)"));
+        let star = gtk::Button::from_icon_name("non-starred-symbolic");
+        star.set_tooltip_text(Some("Añadir o quitar marcador (Ctrl+D)"));
         back.set_sensitive(false);
         forward.set_sensitive(false);
         let url_entry = gtk::Entry::builder()
@@ -115,6 +119,7 @@ impl Tab {
         zoom.set_tooltip_text(Some("Restablecer el zoom (Ctrl+0)"));
         nav_row.append(&url_entry);
         nav_row.append(&zoom);
+        nav_row.append(&star);
         nav_row.append(&reader);
 
         let inputs_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -163,6 +168,7 @@ impl Tab {
             forward,
             reload,
             reader,
+            star,
             zoom,
             progress,
             find,
@@ -196,7 +202,7 @@ impl Tab {
         self.inputs.set_valign(if hero { gtk::Align::Center } else { gtk::Align::Fill });
         self.hero_title.set_visible(hero);
         self.ai_row.set_visible(hero);
-        for b in [&self.back, &self.forward, &self.reload, &self.reader] {
+        for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader] {
             b.set_visible(!hero);
         }
         self.body.set_visible(!hero);
@@ -205,6 +211,10 @@ impl Tab {
     pub fn show_zoom(&self, level: f64) {
         self.zoom.set_label(&format!("{:.0} %", level * 100.0));
         self.zoom.set_visible(!crate::zoom::is_default(level));
+    }
+
+    pub fn show_bookmarked(&self, bookmarked: bool) {
+        self.star.set_icon_name(if bookmarked { "starred-symbolic" } else { "non-starred-symbolic" });
     }
 
     /// Writes in the address bar on behalf of the program.
@@ -272,6 +282,7 @@ impl Tab {
         self.permissions.cancel();
         self.show_zoom(1.0);
         self.show_loading(false, 0.0);
+        self.show_bookmarked(false);
         self.set_hero(snap.uri.is_none() && snap.session.is_none());
         self.placeholder.set_title(if snap.title.is_empty() {
             "Nueva pestaña"

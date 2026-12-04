@@ -36,6 +36,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     let mgr: Rc<TabManager> = TabManager::new(tab_view.clone());
     let downloads_btn = downloads::ui::button(mgr.downloads.clone());
     let menu = gio::Menu::new();
+    menu.append(Some("Marcadores"), Some("win.bookmarks"));
     menu.append(Some("Historial"), Some("win.history"));
     menu.append(Some("Reabrir pestaña cerrada"), Some("win.reopen-tab"));
     menu.append(Some("Restaurar pestañas al abrir"), Some("win.restore-session"));
@@ -178,6 +179,16 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
         add("history", Box::new(move || m.open_library(w.upcast_ref(), "history")));
     }
     app.set_accels_for_action("win.history", &["<Control>h"]);
+    {
+        let (m, w) = (mgr.clone(), window.clone());
+        add("bookmarks", Box::new(move || m.open_library(w.upcast_ref(), "bookmarks")));
+    }
+    app.set_accels_for_action("win.bookmarks", &["<Control><Shift>o"]);
+    {
+        let m = mgr.clone();
+        add("bookmark", Box::new(move || m.bookmark_current()));
+    }
+    app.set_accels_for_action("win.bookmark", &["<Control>d"]);
     app.set_accels_for_action("win.find", &["<Control>f"]);
     app.set_accels_for_action("win.find-next", &["<Control>g", "F3"]);
     app.set_accels_for_action("win.find-previous", &["<Control><Shift>g", "<Shift>F3"]);

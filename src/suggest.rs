@@ -29,7 +29,8 @@ fn row(place: &Place) -> gtk::Box {
     let line = |text: &str| {
         gtk::Label::builder().label(text).xalign(0.0).ellipsize(pango::EllipsizeMode::End).build()
     };
-    let title = line(if place.title.is_empty() { bare(&place.url) } else { &place.title });
+    let name = if place.title.is_empty() { bare(&place.url) } else { &place.title };
+    let title = line(&if place.bookmarked { format!("★ {name}") } else { name.to_string() });
     let address = line(bare(&place.url));
     address.add_css_class("dim-label");
     address.add_css_class("caption");

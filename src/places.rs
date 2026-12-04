@@ -1,4 +1,4 @@
-//! Places the person has been to: history and what was picked in the address bar.
+//! Places the person has been to or kept: history, bookmarks and what was picked in the address bar.
 //!
 //! Ranking is *frecency* with exponential decay. Instead of ageing every row, each one stores
 //! `rank = λ·t + ln(score)`: ranks compare correctly at any later time without being rewritten.
@@ -25,6 +25,15 @@ pub enum Visit {
 pub struct Place {
     pub url: String,
     pub title: String,
+    pub bookmarked: bool,
+}
+
+/// A match with what it is ordered by.
+struct Candidate {
+    uses: i64,
+    starts: bool,
+    rank: f64,
+    place: Place,
 }
 
 pub struct Places {
@@ -102,7 +111,9 @@ impl Places {
              CREATE INDEX IF NOT EXISTS pages_rank ON pages(rank);
              CREATE TABLE IF NOT EXISTS inputs(
                  input TEXT NOT NULL, url TEXT NOT NULL, uses INTEGER NOT NULL,
-                 PRIMARY KEY(input, url));",
+                 PRIMARY KEY(input, url));
+             CREATE TABLE IF NOT EXISTS bookmarks(
+                 url TEXT PRIMARY KEY, title TEXT NOT NULL, search TEXT NOT NULL, added INTEGER NOT NULL);",
         )?;
         Ok(Self { db })
     }
@@ -150,7 +161,7 @@ impl Places {
     }
 
     /// Best matches for what is being typed: first what was picked before for it, then addresses
-    /// that start with it, then the rest, each group by frecency.
+    /// that start with it, then bookmarks, then the rest, each group by frecency.
     pub fn suggest(&self, text: &str, limit: usize) -> Vec<Place> {
         let typed = text.trim().to_lowercase();
         if typed.is_empty() {
@@ -158,18 +169,39 @@ impl Places {
         }
         let terms: Vec<String> = typed.split_whitespace().map(|t| format!("%{}%", pattern(t))).collect();
         let filter = vec!["search LIKE ? ESCAPE '\\'"; terms.len()].join(" AND ");
+        let starts = |url: &str| bare(url).to_lowercase().starts_with(bare(&typed));
         let sql = format!("SELECT url, title, rank FROM pages WHERE {filter} ORDER BY rank DESC LIMIT {CANDIDATES}");
-        let mut found: Vec<(i64, bool, f64, Place)> = log(self.db.prepare(&sql).and_then(|mut query| {
+        let mut found: Vec<Candidate> = log(self.db.prepare(&sql).and_then(|mut query| {
             let rows = query
                 .query_map(params_from_iter(terms.iter()), |r| {
                     let url: String = r.get(0)?;
-                    let starts = bare(&url).to_lowercase().starts_with(bare(&typed));
-                    Ok((0, starts, r.get(2)?, Place { url, title: r.get(1)? }))
+                    Ok(Candidate {
+                        uses: 0,
+                        starts: starts(&url),
+                        rank: r.get(2)?,
+                        place: Place { url, title: r.get(1)?, bookmarked: false },
+                    })
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>();
             rows
         }));
-        let learned: Vec<(i64, bool, f64, Place)> = log(self
+        let sql = format!("SELECT url, title FROM bookmarks WHERE {filter} LIMIT {CANDIDATES}");
+        let bookmarks: Vec<Place> = log(self.db.prepare(&sql).and_then(|mut query| {
+            let rows = query
+                .query_map(params_from_iter(terms.iter()), |r| {
+                    Ok(Place { url: r.get(0)?, title: r.get(1)?, bookmarked: true })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>();
+            rows
+        }));
+        for place in bookmarks {
+            match found.iter_mut().find(|f| f.place.url == place.url) {
+                Some(known) => known.place.bookmarked = true,
+                // Never visited, or its history was deleted.
+                None => found.push(Candidate { uses: 0, starts: starts(&place.url), rank: 0.0, place }),
+            }
+        }
+        let learned: Vec<Candidate> = log(self
             .db
             .prepare(
                 "SELECT p.url, p.title, p.rank, SUM(i.uses) FROM inputs i JOIN pages p ON p.url = i.url
@@ -178,19 +210,67 @@ impl Places {
             .and_then(|mut query| {
                 let rows = query
                     .query_map([format!("{}%", pattern(&typed))], |r| {
-                        Ok((r.get(3)?, false, r.get(2)?, Place { url: r.get(0)?, title: r.get(1)? }))
+                        Ok(Candidate {
+                            uses: r.get(3)?,
+                            starts: false,
+                            rank: r.get(2)?,
+                            place: Place { url: r.get(0)?, title: r.get(1)?, bookmarked: false },
+                        })
                     })?
                     .collect::<rusqlite::Result<Vec<_>>>();
                 rows
             }));
         for entry in learned {
-            match found.iter_mut().find(|f| f.3.url == entry.3.url) {
-                Some(known) => known.0 = entry.0,
-                None => found.push(entry),
+            match found.iter_mut().find(|f| f.place.url == entry.place.url) {
+                Some(known) => known.uses = entry.uses,
+                None => {
+                    let mut entry = entry;
+                    entry.place.bookmarked = self.is_bookmarked(&entry.place.url);
+                    found.push(entry);
+                }
             }
         }
-        found.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(b.2.total_cmp(&a.2)));
-        found.into_iter().take(limit).map(|f| f.3).collect()
+        found.sort_by(|a, b| {
+            b.uses
+                .cmp(&a.uses)
+                .then(b.starts.cmp(&a.starts))
+                .then(b.place.bookmarked.cmp(&a.place.bookmarked))
+                .then(b.rank.total_cmp(&a.rank))
+        });
+        found.into_iter().take(limit).map(|f| f.place).collect()
+    }
+
+    pub fn is_bookmarked(&self, url: &str) -> bool {
+        log(self
+            .db
+            .query_row("SELECT 1 FROM bookmarks WHERE url = ?1", [url], |_| Ok(true))
+            .optional()
+            .map(|found| found.unwrap_or(false)))
+    }
+
+    pub fn add_bookmark(&self, url: &str, title: &str, now: i64) {
+        log(self.db.execute(
+            "INSERT OR IGNORE INTO bookmarks(url, title, search, added) VALUES(?1, ?2, ?3, ?4)",
+            params![url, title, haystack(url, title), now],
+        ));
+    }
+
+    pub fn remove_bookmark(&self, url: &str) {
+        log(self.db.execute("DELETE FROM bookmarks WHERE url = ?1", [url]));
+    }
+
+    /// Newest first, optionally only those containing `filter`.
+    pub fn bookmarks(&self, filter: &str) -> Vec<Place> {
+        let like = format!("%{}%", pattern(&filter.trim().to_lowercase()));
+        log(self
+            .db
+            .prepare("SELECT url, title FROM bookmarks WHERE search LIKE ?1 ESCAPE '\\' ORDER BY added DESC, rowid DESC")
+            .and_then(|mut query| {
+                let rows = query
+                    .query_map([like], |r| Ok(Place { url: r.get(0)?, title: r.get(1)?, bookmarked: true }))?
+                    .collect::<rusqlite::Result<Vec<_>>>();
+                rows
+            }))
     }
 
     /// Latest visits first, optionally only those containing `filter`.
@@ -201,7 +281,7 @@ impl Places {
             .prepare("SELECT url, title FROM pages WHERE search LIKE ?1 ESCAPE '\\' ORDER BY last_visit DESC LIMIT ?2")
             .and_then(|mut query| {
                 let rows = query
-                    .query_map(params![like, limit as i64], |r| Ok(Place { url: r.get(0)?, title: r.get(1)? }))?
+                    .query_map(params![like, limit as i64], |r| Ok(Place { url: r.get(0)?, title: r.get(1)?, bookmarked: false }))?
                     .collect::<rusqlite::Result<Vec<_>>>();
                 rows
             }))
@@ -259,6 +339,19 @@ mod tests {
         assert!(p.suggest("_", 5).is_empty());
         assert!(p.suggest("árbol b.org", 5).is_empty());
         assert!(p.suggest("  ", 5).is_empty());
+    }
+
+    #[test]
+    fn bookmarks_are_suggested_and_outlive_the_history() {
+        let p = Places::in_memory();
+        p.record("https://a.org/page", "Page", Visit::Typed, 1000);
+        p.add_bookmark("https://b.org/page", "Page", 1000);
+        assert_eq!(urls(p.suggest("page", 5)), ["https://b.org/page", "https://a.org/page"]);
+        p.clear();
+        assert!(p.is_bookmarked("https://b.org/page"));
+        assert_eq!(p.suggest("page", 5).len(), 1);
+        p.remove_bookmark("https://b.org/page");
+        assert!(p.bookmarks("").is_empty());
     }
 
     #[test]
