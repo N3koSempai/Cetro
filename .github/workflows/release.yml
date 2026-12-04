@@ -44,7 +44,15 @@ jobs:
   build-flatpak:
     needs: check-release
     if: needs.check-release.outputs.should_release == 'true'
-    runs-on: ubuntu-22.04
+    # Native builds on both architectures (no emulation).
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
 
@@ -76,15 +84,16 @@ jobs:
       - name: Build Flatpak bundle
         env:
           VERSION: ${{ needs.check-release.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           flatpak-builder --user --repo=repo --force-clean build-dir "packaging/$APP_ID.yml"
           flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
-            repo "Cetro-$VERSION-x86_64.flatpak" "$APP_ID"
+            repo "Cetro-$VERSION-$ARCH.flatpak" "$APP_ID"
 
       - uses: actions/upload-artifact@v6
         with:
-          name: flatpak-package
+          name: flatpak-${{ matrix.arch }}
           path: Cetro-*.flatpak
 
   create-release:
@@ -96,7 +105,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: flatpak-package
+          pattern: flatpak-*
+          merge-multiple: true
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
