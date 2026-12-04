@@ -1,5 +1,6 @@
 mod ai;
 mod downloads;
+mod errors;
 mod find;
 mod reader;
 mod search;

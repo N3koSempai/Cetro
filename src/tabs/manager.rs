@@ -14,6 +14,7 @@ use super::session::SessionState;
 use super::tab::{PendingSearch, Snapshot, Tab};
 use crate::ai::Action;
 use crate::downloads::{self, Downloads};
+use crate::errors::{self, ErrorPage};
 use crate::reader;
 use crate::search::{self, search_url, SearchService};
 use crate::url::{classify, is_restorable, Input};
@@ -25,9 +26,9 @@ use std::rc::{Rc, Weak};
 use std::time::Instant;
 use webkit6::prelude::*;
 use webkit6::{
-    CookiePersistentStorage, LoadEvent, NavigationPolicyDecision, NavigationType, NetworkError,
-    NetworkSession, PolicyDecisionType, PolicyError, ResponsePolicyDecision, Settings,
-    UserContentManager, WebView,
+    CookiePersistentStorage, LoadEvent, MediaError, NavigationPolicyDecision, NavigationType,
+    NetworkError, NetworkSession, PolicyDecisionType, PolicyError, ResponsePolicyDecision,
+    Settings, UserContentManager, WebProcessTerminationReason, WebView,
 };
 
 /// Instancias distintas que se prueban como máximo en una búsqueda.
@@ -1027,6 +1028,8 @@ impl TabManager {
         self.watch_downloads(&wv);
         self.watch_zoom(&wv, tab);
         self.watch_navigation(&wv, tab);
+        // After the search: a failed instance is replaced instead of shown.
+        watch_errors(&wv);
         tab.find.attach(&wv);
         // Diagnóstico (CETRO_DEBUG=1): eventos de carga y caídas del proceso web.
         if std::env::var_os("CETRO_DEBUG").is_some() {
@@ -1064,4 +1067,41 @@ fn reload_or_stop(wv: &WebView) {
     } else {
         wv.reload();
     }
+}
+
+/// Shows our own page when a load fails or the web process dies.
+fn watch_errors(wv: &WebView) {
+    wv.connect_load_failed(|wv, _, uri, error| {
+        // Cancelled, turned into a download or taken over by a media player: not failures.
+        if error.matches(NetworkError::Cancelled)
+            || error.matches(PolicyError::FrameLoadInterruptedByPolicyChange)
+            || error.matches(MediaError::Load)
+        {
+            return false;
+        }
+        let page = ErrorPage { title: "No se pudo abrir la página", detail: error.message().to_string() };
+        wv.load_alternate_html(&errors::render(&page, uri), uri, None);
+        true
+    });
+    wv.connect_load_failed_with_tls_errors(|wv, uri, _, flags| {
+        let page = ErrorPage {
+            title: "La conexión no es segura",
+            detail: format!(
+                "El certificado del sitio {}. No se ha enviado nada.",
+                errors::certificate_problems(flags)
+            ),
+        };
+        wv.load_alternate_html(&errors::render(&page, uri), uri, None);
+        true
+    });
+    wv.connect_web_process_terminated(|wv, reason| {
+        let detail = match reason {
+            WebProcessTerminationReason::TerminatedByApi => return,
+            WebProcessTerminationReason::ExceededMemoryLimit => "La página usaba demasiada memoria.",
+            _ => "El proceso que mostraba la página se ha cerrado.",
+        };
+        let uri = wv.uri().map(|u| u.to_string()).unwrap_or_default();
+        let page = ErrorPage { title: "La página ha fallado", detail: detail.to_string() };
+        wv.load_alternate_html(&errors::render(&page, &uri), &uri, None);
+    });
 }
