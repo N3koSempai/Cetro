@@ -8,6 +8,7 @@
 //! (y con él el proceso web), solo existe mientras la pestaña está `Live`.
 
 use super::event::TabId;
+use crate::ask::AskBox;
 use crate::find::FindBar;
 use crate::permissions::PermissionBar;
 use adw::prelude::*;
@@ -45,7 +46,7 @@ enum Content {
 pub struct Tab {
     pub id: TabId,
     pub root: gtk::Box,
-    pub ai_entry: gtk::Entry,
+    pub ai_entry: AskBox,
     pub url_entry: gtk::Entry,
     pub back: gtk::Button,
     pub forward: gtk::Button,
@@ -92,14 +93,12 @@ impl Tab {
 
         // Fila 1: input de IA
         let ai_row = gtk::Box::builder().spacing(8).css_classes(["cetro-ask"]).build();
-        let ai_entry = gtk::Entry::builder()
-            .hexpand(true)
-            .placeholder_text("Pregunta lo que quieras saber")
-            .build();
-        let ask = gtk::Button::builder().label("Preguntar").css_classes(["suggested-action"]).build();
+        let ai_entry = AskBox::new("Pregunta lo que quieras saber");
+        // The button stays by the last line as the box grows.
+        let ask = gtk::Button::builder().label("Preguntar").valign(gtk::Align::End).css_classes(["suggested-action"]).build();
         let entry = ai_entry.clone();
-        ask.connect_clicked(move |_| entry.emit_activate());
-        ai_row.append(&ai_entry);
+        ask.connect_clicked(move |_| entry.submit());
+        ai_row.append(&ai_entry.root);
         ai_row.append(&ask);
 
         // Fila 2: navegación + input común
@@ -157,6 +156,14 @@ impl Tab {
             .build();
         inputs_box.append(&note);
         let inputs = adw::Clamp::builder().child(&inputs_box).build();
+        // The hero is centred: as much margin above as the box has grown keeps its top where it
+        // was, so it grows downwards only.
+        let (hero, row) = (inputs.downgrade(), ai_row.downgrade());
+        ai_entry.connect_grown(move |grown| {
+            if let (Some(hero), Some(row)) = (hero.upgrade(), row.upgrade()) {
+                hero.set_margin_top(if row.is_visible() { grown } else { 0 });
+            }
+        });
         root.append(&inputs);
 
         let progress = gtk::ProgressBar::builder().css_classes(["osd"]).visible(false).build();
@@ -232,6 +239,9 @@ impl Tab {
             self.root.remove_css_class("cetro-hero");
         }
         self.ai_row.set_visible(hero);
+        if !hero {
+            self.inputs.set_margin_top(0);
+        }
         for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader] {
             b.set_visible(!hero);
         }

@@ -57,12 +57,16 @@ tabbar tab:selected {
   box-shadow: 0 0 0 4px rgba(61, 240, 138, 0.1), 0 20px 48px -8px rgba(1, 4, 9, 0.7);
 }
 
-.cetro-ask entry {
-  min-height: 48px;
+.cetro-ask textview,
+.cetro-ask textview > text {
   background: none;
-  box-shadow: none;
-  outline: none;
   font-size: 16px;
+  caret-color: var(--cetro-accent);
+}
+
+.cetro-ask .cetro-placeholder {
+  font-size: 16px;
+  color: var(--cetro-muted);
 }
 
 .cetro-ask button {

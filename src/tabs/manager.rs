@@ -790,9 +790,9 @@ impl TabManager {
         }
         {
             let (m, t) = (weak_m.clone(), weak_t.clone());
-            tab.ai_entry.connect_activate(move |e| {
+            tab.ai_entry.connect_activate(move |ask| {
                 if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
-                    m.submit_ai(&t, &e.text());
+                    m.submit_ai(&t, &ask.text());
                 }
             });
         }
