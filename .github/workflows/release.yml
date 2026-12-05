@@ -103,6 +103,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      # For packaging/release-notes.md, the text of the release.
+      - uses: actions/checkout@v6
+
       - uses: actions/download-artifact@v7
         with:
           pattern: flatpak-*
@@ -115,5 +118,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Release v${{ needs.check-release.outputs.version }}
           draft: false
-          prerelease: false
+          body_path: packaging/release-notes.md
+          # Alpha: set to false for the first stable release.
+          prerelease: true
           files: Cetro-*.flatpak

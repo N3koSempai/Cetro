@@ -21,6 +21,8 @@
       <li xml:lang="es">Respuestas de IA con fuentes citadas, generadas por Hetairos AI en tu propio equipo: nada se envía a servicios de IA de terceros</li>
       <li>Text-only reader mode that strips images, scripts and page chrome</li>
       <li xml:lang="es">Modo lectura de solo texto, sin imágenes, scripts ni elementos de la página</li>
+      <li>Downloads with pause and resume, history, bookmarks, saved logins and session restore</li>
+      <li xml:lang="es">Descargas con pausa y reanudación, historial, marcadores, contraseñas y restauración de sesión</li>
       <li>Tabs that sleep when idle to save memory</li>
       <li xml:lang="es">Pestañas que se duermen al estar inactivas para ahorrar memoria</li>
     </ul>
@@ -36,6 +38,12 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-05" type="development">
+      <description>
+        <p>Alpha: new dark look and icon, downloads, history, bookmarks, saved logins, session restore, find and zoom.</p>
+        <p>Removes a permission of 0.1.0 that allowed running commands outside the sandbox, and keeps website logins after a restart.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-01">
       <description>
         <p>First release: tabs, common search with SearXNG, AI search with Hetairos AI and text-only reader mode.</p>
