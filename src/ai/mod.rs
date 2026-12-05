@@ -1,14 +1,15 @@
-//! Búsqueda con IA, primera versión: el modelo prepara la búsqueda, se busca en la web y Hetairos
-//! resume los extractos.
-//! Todavía no lee las páginas ni añade imágenes (ver docs/busqueda-ia.md §10).
+//! Búsqueda con IA: el modelo prepara las búsquedas, se busca en la web, se leen las páginas y
+//! Hetairos responde a partir de ellas (ver docs/busqueda-ia.md).
 
 mod hetairos;
 mod images;
+mod pages;
 mod pairing;
 mod query;
 mod render;
+mod tidy;
 
-use crate::search::web::{self, Hit};
+use crate::search::web::{self, Found, Hit};
 pub use hetairos::Error as HetairosError;
 pub use images::Picture;
 use gtk::glib;
@@ -57,17 +58,37 @@ const MAX_SOURCES: usize = 8;
 const MAX_SNIPPET_CHARS: usize = 600;
 /// Holgado: si Hetairos llega al límite, descarta la respuesta entera.
 const MAX_TOKENS: u32 = 2048;
-/// Mínimo que admite Hetairos; la búsqueda es una sola línea.
+/// The minimum Hetairos accepts; plenty for two lines.
 const QUERY_MAX_TOKENS: u32 = 256;
 
-fn user_prompt(question: &str, sources: &[Hit]) -> String {
-    let mut out = String::from("Fuentes:\n");
+/// The question goes before and after the sources, and no source line starts with its citation
+/// number: small models copy that layout into the answer.
+fn user_prompt(question: &str, sources: &[Hit], pages: &[Option<String>]) -> String {
+    // Web text cannot close its own block.
+    let data = |text: &str| text.replace('<', "‹");
+    let mut out = format!("Pregunta: {question}\n\n");
     for (i, hit) in sources.iter().enumerate() {
         let snippet: String = hit.snippet.chars().take(MAX_SNIPPET_CHARS).collect();
-        out.push_str(&format!("[{}] {}\n{}\n\n", i + 1, hit.title, snippet));
+        let text = pages.get(i).and_then(Option::as_deref).unwrap_or(&snippet);
+        out.push_str(&format!("<fuente n=\"{}\">\n{}\n{}\n</fuente>\n\n", i + 1, data(&hit.title), data(text)));
     }
     out.push_str(&format!("Pregunta: {question}"));
     out
+}
+
+/// Takes one result of each search in turn, without repeated addresses, so that the first search
+/// does not fill every source.
+fn merge(lists: Vec<Vec<Hit>>, max: usize) -> Vec<Hit> {
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    let mut merged: Vec<Hit> = Vec::new();
+    for rank in 0..longest {
+        for hit in lists.iter().filter_map(|list| list.get(rank)) {
+            if merged.len() < max && !merged.iter().any(|m| m.url == hit.url) {
+                merged.push(hit.clone());
+            }
+        }
+    }
+    merged
 }
 
 fn log(message: &str) {
@@ -118,36 +139,74 @@ pub async fn answer(
             return;
         }
     };
-    // El modelo respondió, pero con algo que no sirve: se busca la pregunta tal cual.
-    let planned = query::from_model(&reply, &question);
-    let search_query = planned.unwrap_or_else(|| question.clone());
-    let searched = format!("Búsqueda: «{search_query}»");
-
-    if !present(
-        &(render::meta(&searched) + &render::progress("Buscando en internet…")),
-        &[],
-    ) {
-        return;
+    // If the model answered with nothing usable, the question is searched as it is.
+    let mut queries = query::from_model(&reply);
+    if queries.is_empty() {
+        queries.push(question.clone());
     }
+    let label = if queries.len() == 1 { "Búsqueda" } else { "Búsquedas" };
+    let listed: Vec<String> = queries.iter().map(|q| format!("«{q}»")).collect();
+    let searched = format!("{label}: {}", listed.join(" · "));
 
+    // One after another, with a pause: the instances are volunteer servers.
     let started = Instant::now();
-    let mut found = match web::search(&search, &search_query, parent.clone()).await {
-        Ok(found) => found,
-        Err(e) => {
-            log(&e);
-            present(&(render::meta(&searched) + &render::status(&e)), &[]);
+    let mut lists = Vec::new();
+    // The first search that found something, for the picture.
+    let mut first: Option<(String, Found)> = None;
+    let mut failure = None;
+    for (i, search_query) in queries.iter().enumerate() {
+        let step = if queries.len() == 1 {
+            "Buscando en internet…".to_string()
+        } else {
+            format!("Buscando en internet ({} de {})…", i + 1, queries.len())
+        };
+        if !present(&(render::meta(&searched) + &render::progress(&step)), &[]) {
             return;
         }
+        if i > 0 {
+            glib::timeout_future(web::PAUSE).await;
+        }
+        let abandoned = match web::search(&search, search_query, parent.clone()).await {
+            Ok(found) => {
+                lists.push(found.hits.clone());
+                let abandoned = found.abandoned;
+                first.get_or_insert_with(|| (search_query.clone(), found));
+                abandoned
+            }
+            Err(e) => {
+                log(&e.message);
+                failure.get_or_insert(e.message);
+                e.abandoned
+            }
+        };
+        if abandoned {
+            break;
+        }
+    }
+    let Some((picture_query, mut found)) = first else {
+        let message = failure.unwrap_or_default();
+        present(&(render::meta(&searched) + &render::status(&message)), &[]);
+        return;
     };
-    found.hits.truncate(MAX_SOURCES);
-    let sources = found.hits.clone();
+    let sources = merge(lists, MAX_SOURCES);
+    found.hits = sources.clone();
     let search_secs = started.elapsed().as_secs_f32();
     log(&format!("búsqueda: {} fuentes en {search_secs:.1} s", sources.len()));
 
-    // La imagen se busca mientras el modelo escribe.
-    let picture = glib::spawn_future_local(images::find(search_query.clone(), found, parent));
+    // La imagen se busca mientras se leen las páginas y el modelo escribe.
+    let picture = glib::spawn_future_local(images::find(picture_query, found, parent));
     let progress = |message: &str| render::meta(&searched) + &render::progress(message);
-    if !present(&progress("Esperando turno para usar el modelo…"), &sources) {
+    if !present(&progress("Leyendo las fuentes…"), &[]) {
+        return;
+    }
+    let started = Instant::now();
+    let mut looked_for: Vec<&str> = queries.iter().map(String::as_str).collect();
+    looked_for.push(&question);
+    let pages = pages::read(&sources, &pages::terms(&looked_for)).await;
+    let read = pages.iter().flatten().count();
+    let read_secs = started.elapsed().as_secs_f32();
+    log(&format!("lectura: {read} páginas en {read_secs:.1} s"));
+    if !present(&progress("Esperando turno para usar el modelo…"), &[]) {
         return;
     }
     let turn = hetairos::turn().await;
@@ -156,16 +215,21 @@ pub async fn answer(
     } else {
         "Hetairos está generando la respuesta. Puede tardar varios minutos…"
     };
-    if !present(&progress(waiting), &sources) {
+    if !present(&progress(waiting), &[]) {
         return;
     }
 
-    let prompt = user_prompt(&question, &sources);
-    log(&format!("entrada: {} caracteres", SYSTEM_PROMPT.len() + prompt.len()));
+    let prompt = user_prompt(&question, &sources, &pages);
+    log(&format!("entrada: {} caracteres\n{prompt}", SYSTEM_PROMPT.len() + prompt.len()));
     let started = Instant::now();
     let result = hetairos::complete(&turn, SYSTEM_PROMPT, &prompt, MAX_TOKENS).await;
     drop(turn);
     let model_secs = started.elapsed().as_secs_f32();
+
+    let result = result.map(|text| {
+        log(&format!("modelo: {} caracteres en {model_secs:.1} s\n{text}", text.len()));
+        tidy::tidy(&text)
+    });
 
     // El texto no espera a la imagen.
     if let Ok(text) = &result {
@@ -177,14 +241,15 @@ pub async fn answer(
     let picture = picture.await.ok().flatten();
     log(&format!("imagen: {picture:?}"));
 
+    // The sources only appear under an answer.
+    let shown: &[Hit] = if result.is_ok() { &sources } else { &[] };
     let body = match result {
         Ok(text) => {
-            log(&format!("modelo: {} caracteres en {model_secs:.1} s\n{text}", text.len()));
             render::meta(&searched)
                 + &render::with_picture(&render::markdown(&text, &sources), picture.as_ref())
                 + &render::meta(&format!(
-                    "Preparar: {plan_secs:.0} s · Buscar: {search_secs:.0} s · Responder: {model_secs:.0} s · \
-                     Basado solo en los extractos del buscador. La IA puede equivocarse: comprueba las fuentes."
+                    "Preparar: {plan_secs:.0} s · Buscar: {search_secs:.0} s · Leer: {read_secs:.0} s · Responder: {model_secs:.0} s · \
+                     Páginas leídas: {read} (del resto, solo el extracto). La IA puede equivocarse: comprueba las fuentes."
                 ))
         }
         Err(e) => {
@@ -192,5 +257,22 @@ pub async fn answer(
             render::meta(&searched) + &render::problem(&e, None)
         }
     };
-    log(&format!("página final entregada: {}", present(&body, &sources)));
+    log(&format!("página final entregada: {}", present(&body, shown)));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sources_alternate_between_searches() {
+        let hits = |urls: &[&str]| -> Vec<Hit> {
+            urls.iter()
+                .map(|url| Hit { title: String::new(), url: url.to_string(), snippet: String::new() })
+                .collect()
+        };
+        let merged = merge(vec![hits(&["a", "b", "c"]), hits(&["a", "d"]), hits(&["e"])], 4);
+        let urls: Vec<&str> = merged.iter().map(|h| h.url.as_str()).collect();
+        assert_eq!(urls, ["a", "e", "b", "d"]);
+    }
 }

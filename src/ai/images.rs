@@ -30,7 +30,7 @@ fn host(url: &str) -> Option<String> {
 }
 
 /// Descarta direcciones del propio equipo o de la red local (por nombre o IP literal).
-fn is_public(url: &str) -> bool {
+pub(super) fn is_public(url: &str) -> bool {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return false;
     }

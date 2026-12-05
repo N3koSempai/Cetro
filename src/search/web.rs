@@ -20,7 +20,7 @@ const EMPTY_VERDICT: usize = 3;
 const MAX_INSTANCES: usize = 20;
 const WANTED_RESULTS: usize = 3;
 /// Pausa entre peticiones: son servidores de voluntarios.
-const PAUSE: Duration = Duration::from_secs(2);
+pub const PAUSE: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
 pub struct Hit {
@@ -33,6 +33,20 @@ pub struct Found {
     pub hits: Vec<Hit>,
     /// Instancia que más resultados aportó.
     pub instance: String,
+    /// The person gave up on a verification: no further searches should be made.
+    pub abandoned: bool,
+}
+
+pub struct Failure {
+    pub message: String,
+    /// Same meaning as [`Found::abandoned`].
+    pub abandoned: bool,
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self { message, abandoned: false }
+    }
 }
 
 /// Búsqueda de imágenes en una instancia que ya respondió. Vacía si no hay o no se puede.
@@ -184,7 +198,7 @@ pub async fn search(
     service: &Rc<SearchService>,
     query: &str,
     parent: Option<gtk::Window>,
-) -> Result<Found, String> {
+) -> Result<Found, Failure> {
     ready(service)
         .await
         .map_err(|e| format!("No se pudo obtener la lista de instancias: {e}"))?;
@@ -193,6 +207,7 @@ pub async fn search(
     let mut tried = Vec::new();
     let mut results: Vec<Hit> = Vec::new();
     let mut no_match = 0;
+    let mut abandoned = false;
     let mut best: Option<(String, usize)> = None;
     let mut next = service.pick(&tried);
     while let Some(base) = next.take() {
@@ -208,8 +223,12 @@ pub async fn search(
                 None => {
                     service.penalize(&base);
                     if results.is_empty() {
-                        return Err("No se completó la verificación que pidió el buscador.".into());
+                        return Err(Failure {
+                            message: "No se completó la verificación que pidió el buscador.".into(),
+                            abandoned: true,
+                        });
                     }
+                    abandoned = true;
                     break;
                 }
             }
@@ -238,7 +257,7 @@ pub async fn search(
         match next_step(tried.len(), results.len(), no_match, candidate.is_none()) {
             Next::Continue => next = candidate,
             Next::Stop => break,
-            Next::NoResults => return Err("No hay resultados sobre eso.".into()),
+            Next::NoResults => return Err(String::from("No hay resultados sobre eso.").into()),
         }
     }
 
@@ -247,10 +266,11 @@ pub async fn search(
             "No se pudo completar la búsqueda: se probaron {} instancias y no se obtuvieron resultados. \
              Vuelve a intentarlo más tarde.",
             tried.len()
-        ))
+        )
+        .into())
     } else {
         let instance = best.map(|b| b.0).unwrap_or_default();
-        Ok(Found { hits: results, instance })
+        Ok(Found { hits: results, instance, abandoned })
     }
 }
 
