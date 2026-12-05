@@ -423,8 +423,9 @@ impl TabManager {
     fn show_search_status(&self, tab: &Rc<Tab>, message: &str) {
         let html = format!(
             "<meta charset=utf-8><title>Búsqueda</title>\
-             <meta name=color-scheme content='light dark'>\
-             <body style='font-family:sans-serif;padding:2rem'><p>{}</p>",
+             <meta name=color-scheme content=dark>\
+             <style>{}body{{padding:32px}}</style><p>{}</p>",
+            crate::theme::PAGE_CSS,
             glib::markup_escape_text(message)
         );
         self.ensure_live(tab).load_html(&html, Some(SEARCH_PAGE));

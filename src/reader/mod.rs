@@ -54,22 +54,21 @@ pub fn parse(json: &str) -> Option<Article> {
     })
 }
 
+/// On top of `theme::PAGE_CSS`.
 const STYLE: &str = "\
-:root{color-scheme:light dark}\
-body{margin:0;background:Canvas;color:CanvasText;font:1.125rem/1.7 Georgia,'Noto Serif',serif}\
-main{max-width:40rem;margin:0 auto;padding:2.5rem 1.25rem 5rem}\
-header{margin-bottom:2rem;padding-bottom:1rem;border-bottom:1px solid color-mix(in srgb,CanvasText 20%,transparent)}\
-h1{font-size:2rem;line-height:1.25;margin:0 0 .5rem}\
-.meta{font:.85rem/1.4 system-ui,sans-serif;opacity:.7}\
-.meta a{color:inherit}\
-article h1,article h2,article h3,article h4{line-height:1.3;margin:2rem 0 .75rem}\
-article p,article ul,article ol,article pre,article table,article blockquote{margin:0 0 1.1rem}\
-article a{color:LinkText}\
-blockquote{margin-left:0;padding-left:1rem;border-left:3px solid color-mix(in srgb,CanvasText 30%,transparent);opacity:.85}\
-pre{overflow-x:auto;padding:.75rem;background:color-mix(in srgb,CanvasText 8%,transparent);font-size:.9rem}\
+body{font-size:18px;line-height:1.7}\
+main{max-width:40rem;margin:0 auto;padding:40px 24px 80px}\
+header{margin-bottom:32px;padding-bottom:16px;border-bottom:1px solid var(--line)}\
+h1{font-size:32px;margin:0 0 8px}\
+.meta{font:12px/1.6 var(--mono);color:var(--muted)}\
+.meta a{color:var(--accent)}\
+article h1,article h2,article h3,article h4{margin:32px 0 12px}\
+article p,article ul,article ol,article pre,article table,article blockquote{margin:0 0 16px}\
+blockquote{margin-left:0;padding-left:16px;border-left:3px solid var(--accent);color:var(--muted)}\
+pre{overflow-x:auto;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--sunken);font-size:14px}\
 code{font-size:.9em}\
 table{border-collapse:collapse;display:block;overflow-x:auto}\
-td,th{border:1px solid color-mix(in srgb,CanvasText 25%,transparent);padding:.3rem .6rem}";
+td,th{border:1px solid var(--line);padding:4px 8px}";
 
 /// Un host legible de la URL original para la cabecera ("ejemplo.com").
 fn host(url: &str) -> String {
@@ -98,12 +97,13 @@ pub fn render(a: &Article) -> String {
         "<!doctype html><html{lang} dir=\"{dir}\"><meta charset=utf-8>\
          <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\
          <meta name=referrer content=no-referrer><meta name=viewport content=\"width=device-width,initial-scale=1\">\
-         <title>{title_esc}</title><style>{STYLE}</style>\
+         <title>{title_esc}</title><style>{base}{STYLE}</style>\
          <main><header><h1>{title_esc}</h1><div class=meta>{meta}</div></header><article>{content}</article></main>",
         dir = if a.rtl { "rtl" } else { "ltr" },
         title_esc = esc(&title),
         meta = meta.join(" · "),
         content = a.content,
+        base = crate::theme::PAGE_CSS,
     )
 }
 
@@ -112,11 +112,12 @@ pub fn render_failure(url: &str) -> String {
     format!(
         "<!doctype html><meta charset=utf-8>\
          <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\
-         <title>Modo lectura</title><style>{STYLE}</style>\
+         <title>Modo lectura</title><style>{base}{STYLE}</style>\
          <main><header><h1>Esta página no tiene un artículo que leer</h1></header>\
          <p>El modo lectura funciona con páginas de texto (noticias, blogs, documentación). \
          Vuelve atrás para seguir en {}.</p></main>",
         esc(&host(url)),
+        base = crate::theme::PAGE_CSS,
     )
 }
 

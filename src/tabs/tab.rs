@@ -63,7 +63,9 @@ pub struct Tab {
     pub permissions: Rc<PermissionBar>,
     inputs: adw::Clamp,
     ai_row: gtk::Box,
-    hero_title: gtk::Label,
+    /// Mark, name and note, shown only on the empty tab.
+    brand: gtk::Box,
+    note: gtk::Label,
     body: gtk::Box,
     placeholder: adw::StatusPage,
     pub page: RefCell<Option<adw::TabPage>>,
@@ -87,14 +89,16 @@ impl Tab {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
         // Fila 1: input de IA
-        let ai_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        let ai_icon = gtk::Image::from_icon_name("starred-symbolic");
+        let ai_row = gtk::Box::builder().spacing(8).css_classes(["cetro-ask"]).build();
         let ai_entry = gtk::Entry::builder()
             .hexpand(true)
-            .placeholder_text("Pregunta o busca con IA…")
+            .placeholder_text("Pregunta lo que quieras saber")
             .build();
-        ai_row.append(&ai_icon);
+        let ask = gtk::Button::builder().label("Preguntar").css_classes(["suggested-action"]).build();
+        let entry = ai_entry.clone();
+        ask.connect_clicked(move |_| entry.emit_activate());
         ai_row.append(&ai_entry);
+        ai_row.append(&ask);
 
         // Fila 2: navegación + input común
         let nav_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -114,8 +118,11 @@ impl Tab {
         forward.set_sensitive(false);
         let url_entry = gtk::Entry::builder()
             .hexpand(true)
-            .placeholder_text("Busca o escribe una URL")
+            .placeholder_text("Buscar en la web o escribir una dirección")
             .build();
+        for button in [&back, &forward, &reload, &star, &reader] {
+            button.add_css_class("flat");
+        }
         nav_row.append(&back);
         nav_row.append(&forward);
         nav_row.append(&reload);
@@ -128,20 +135,25 @@ impl Tab {
         nav_row.append(&reader);
 
         let inputs_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        let hero_title = gtk::Label::builder()
-            .label("Cetro")
-            .css_classes(["title-1"])
-            .margin_bottom(24)
-            .build();
-        inputs_box.append(&hero_title);
+        let brand = gtk::Box::builder().spacing(8).halign(gtk::Align::Center).margin_bottom(32).build();
+        brand.append(&crate::theme::mark(112));
+        brand.append(&gtk::Label::builder().label("CETRO").css_classes(["cetro-wordmark"]).build());
+        inputs_box.append(&brand);
 
         for row in [&ai_row, &nav_row] {
-            row.set_margin_top(4);
-            row.set_margin_bottom(2);
-            row.set_margin_start(6);
-            row.set_margin_end(6);
+            row.set_margin_top(8);
+            row.set_margin_bottom(8);
+            row.set_margin_start(8);
+            row.set_margin_end(8);
             inputs_box.append(row);
         }
+        let note = gtk::Label::builder()
+            .label("ia local · hetairos · respuestas con fuentes")
+            .wrap(true)
+            .margin_top(16)
+            .css_classes(["cetro-note"])
+            .build();
+        inputs_box.append(&note);
         let inputs = adw::Clamp::builder().child(&inputs_box).build();
         root.append(&inputs);
 
@@ -181,7 +193,8 @@ impl Tab {
             permissions,
             inputs,
             ai_row,
-            hero_title,
+            brand,
+            note,
             body,
             placeholder,
             page: RefCell::new(None),
@@ -206,7 +219,16 @@ impl Tab {
         self.inputs.set_tightening_threshold(threshold);
         self.inputs.set_vexpand(hero);
         self.inputs.set_valign(if hero { gtk::Align::Center } else { gtk::Align::Fill });
-        self.hero_title.set_visible(hero);
+        self.brand.set_visible(hero);
+        self.note.set_visible(hero);
+        let (added, removed) = if hero { ("cetro-hero-address", "cetro-address") } else { ("cetro-address", "cetro-hero-address") };
+        self.url_entry.remove_css_class(removed);
+        self.url_entry.add_css_class(added);
+        if hero {
+            self.root.add_css_class("cetro-hero");
+        } else {
+            self.root.remove_css_class("cetro-hero");
+        }
         self.ai_row.set_visible(hero);
         for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader] {
             b.set_visible(!hero);

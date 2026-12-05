@@ -12,6 +12,7 @@ mod selftest;
 mod session;
 mod suggest;
 mod tabs;
+mod theme;
 mod url;
 mod zoom;
 
@@ -295,6 +296,11 @@ fn main() -> glib::ExitCode {
         flags |= gio::ApplicationFlags::NON_UNIQUE;
     }
     let app = adw::Application::builder().application_id(APP_ID).flags(flags).build();
+
+    app.connect_startup(|_| {
+        theme::install();
+        gtk::Window::set_default_icon_name(APP_ID);
+    });
 
     // The running window, if any. Weak: closing it must end the application.
     let running: RefCell<Option<(Rc<TabManager>, glib::WeakRef<adw::ApplicationWindow>)>> = Default::default();

@@ -6,27 +6,38 @@ use crate::search::web::Hit;
 use gtk::glib;
 use std::fmt::Write;
 
+/// On top of `theme::PAGE_CSS`.
 const STYLE: &str = "\
-body{font-family:sans-serif;line-height:1.6;margin:0;padding:2rem 1rem}\
-main{max-width:760px;margin:0 auto}\
-.q{margin-left:auto;width:fit-content;max-width:80%;padding:.6rem 1rem;border-radius:1.2rem;background:#8882}\
-.status,.meta{opacity:.7}.meta{font-size:.85rem}\
+body{padding:40px 24px}\
+main{max-width:720px;margin:0 auto}\
+.q{font-size:32px;margin:0 0 24px}\
+.status{color:var(--muted)}\
+.meta{font:12px/1.6 var(--mono);color:var(--accent)}\
 .busy::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.6em;\
-border:2px solid;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}\
+border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}\
 @keyframes spin{to{transform:rotate(360deg)}}\
-.cite{font-size:.75em;vertical-align:super;text-decoration:none;margin-left:1px}\
-.answer{display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start;margin:1rem 0}\
+.cite{font:500 12px var(--mono);vertical-align:super;text-decoration:none;margin-left:2px}\
+.answer{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin:16px 0}\
 .answer figure{flex:1 1 220px;max-width:300px;margin:0}\
-.answer figure img{width:100%;max-height:420px;object-fit:contain;border-radius:.5rem}\
-.answer figcaption{font-size:.75rem;opacity:.6}\
+.answer figure img{width:100%;max-height:420px;object-fit:contain;border-radius:10px}\
+.answer figcaption{font:12px var(--mono);color:var(--muted)}\
 .answer>div{flex:2 1 320px;min-width:0}.answer>div>:first-child{margin-top:0}\
-.card{max-width:30rem;margin:3rem auto;padding:2rem 1.5rem;text-align:center;border-radius:1rem;background:#8881}\
-.card svg{width:3rem;height:3rem;opacity:.7}.card h2{margin:.75rem 0 .25rem;font-size:1.25rem}\
-.card .note{font-size:.85rem;color:#c0392b}\
-.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;margin-top:1.5rem}\
-.button{padding:.55rem 1.4rem;border-radius:2rem;background:#8883;color:inherit;text-decoration:none;font-weight:600}\
-.button.main{background:#3584e4;color:#fff}.button:hover{filter:brightness(1.1)}\
-.sources li{margin-bottom:.4rem}.sources small{display:block;opacity:.6}";
+.card{max-width:480px;margin:48px auto;padding:32px 24px;text-align:center;border:1px solid var(--line);\
+border-radius:18px;background:var(--raised)}\
+.card svg{width:48px;height:48px;color:var(--muted)}.card h2{margin:12px 0 4px;font-size:20px}\
+.card .note{font-size:14px;color:var(--danger)}\
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:24px}\
+.button{min-height:40px;box-sizing:border-box;padding:8px 24px;border:1px solid var(--line);border-radius:10px;\
+color:var(--strong);text-decoration:none;font-weight:600}\
+.button.main{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}\
+.button:hover{filter:brightness(1.1)}\
+.sources{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;\
+counter-reset:source}\
+.sources li{counter-increment:source;padding:16px;border:1px solid var(--line);border-radius:14px;\
+background:var(--raised);font-size:14px;overflow-wrap:anywhere}\
+.sources li::before{content:'[' counter(source) ']';display:block;font:500 12px var(--mono);color:var(--accent)}\
+.sources a{color:var(--text);font-weight:600;text-decoration:none}\
+.sources small{display:block;font:12px var(--mono);color:var(--muted)}";
 
 fn escape(s: &str) -> String {
     glib::markup_escape_text(s).to_string()
@@ -162,9 +173,10 @@ pub fn page(question: &str, body: &str, sources: &[Hit]) -> String {
     let mut out = format!(
         "<!doctype html><meta charset=utf-8><title>{q}</title>\
          <meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'; img-src https:\">\
-         <meta name=referrer content=no-referrer><meta name=color-scheme content='light dark'>\
-         <style>{STYLE}</style><main><p class=q>{q}</p>{body}",
-        q = escape(question)
+         <meta name=referrer content=no-referrer><meta name=color-scheme content=dark>\
+         <style>{base}{STYLE}</style><main><h1 class=q>{q}</h1>{body}",
+        q = escape(question),
+        base = crate::theme::PAGE_CSS,
     );
     if !sources.is_empty() {
         out.push_str("<h3>Fuentes</h3><ol class=sources>");

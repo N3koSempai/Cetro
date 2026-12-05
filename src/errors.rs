@@ -44,12 +44,14 @@ pub fn render(page: &ErrorPage, uri: &str) -> String {
     format!(
         "<!doctype html><meta charset=utf-8>\
          <meta http-equiv=content-security-policy content=\"default-src 'none'; style-src 'unsafe-inline'\">\
-         <meta name=color-scheme content='light dark'><title>{title}</title>\
-         <body style='font-family:sans-serif;max-width:36rem;margin:15vh auto;padding:0 1.5rem'>\
-         <h1>{title}</h1><p>{detail}</p><p style='opacity:.7;word-break:break-all'>{address}</p>{retry}",
+         <meta name=color-scheme content=dark><title>{title}</title>\
+         <style>{base}main{{max-width:36rem;margin:15vh auto;padding:0 24px}}\
+         .address{{font:12px var(--mono);color:var(--muted);word-break:break-all}}</style>\
+         <main><h1>{title}</h1><p>{detail}</p><p class=address>{address}</p>{retry}",
         title = escape(page.title),
         detail = escape(&page.detail),
         address = escape(uri),
+        base = crate::theme::PAGE_CSS,
     )
 }
 

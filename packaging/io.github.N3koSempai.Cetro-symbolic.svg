@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256">
+<g transform="translate(128 128) rotate(40) scale(1.04) translate(-128 -129)">
+<path d="M128 6 L168 52 L128 100 L88 52Z" fill="#222222"/>
+<path d="M68 30 L84 36 L90 78 L124 112 L108 126 L64 90 L52 54Z" fill="#222222"/>
+<path d="M188 30 L172 36 L166 78 L132 112 L148 126 L192 90 L204 54Z" fill="#222222"/>
+<path d="M108 116 L148 116 L142 224 L128 252 L114 224Z" fill="#222222"/>
+</g>
+</svg>
