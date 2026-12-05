@@ -20,13 +20,14 @@ use crate::passwords::Passwords;
 use crate::permissions;
 use crate::places::{self, Place, Places, Visit};
 use crate::reader;
-use crate::search::{self, search_url, SearchService};
+use crate::search::{self, search_url, SearchService, Verdict};
 use crate::suggest::Suggester;
 use crate::url::{classify, is_restorable, Input};
 use crate::zoom;
 use adw::prelude::*;
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
+use std::time::Duration;
 use std::rc::{Rc, Weak};
 use std::time::Instant;
 use webkit6::prelude::*;
@@ -37,7 +38,11 @@ use webkit6::{
 };
 
 /// Instancias distintas que se prueban como máximo en una búsqueda.
-const MAX_SEARCH_ATTEMPTS: usize = 3;
+const MAX_SEARCH_ATTEMPTS: usize = 10;
+/// Time an instance has to turn what it served (an automatic anti-bot check, say) into results.
+const SEARCH_GRACE: Duration = Duration::from_secs(8);
+/// Instances that must find nothing before the search is taken to have no results.
+const SEARCH_EMPTY_VERDICT: usize = 3;
 /// Base de las páginas internas de estado de la búsqueda.
 const SEARCH_PAGE: &str = "cetro://search/";
 const AI_PAGE: &str = "cetro://ai/";
@@ -322,6 +327,10 @@ impl TabManager {
             }
             Input::Search(query) => self.start_search(&tab, query),
         }
+        // The keyboard belongs to the page from here on.
+        if let Some(wv) = tab.webview() {
+            wv.grab_focus();
+        }
     }
 
     // ── Búsqueda común ──────────────────────────────────────────────────────────
@@ -334,6 +343,7 @@ impl TabManager {
             query,
             instance: None,
             tried: Vec::new(),
+            empty: 0,
             serial,
         }));
         self.search.refresh_if_stale();
@@ -396,9 +406,9 @@ impl TabManager {
         true
     }
 
-    /// La instancia cargada respondió sin resultados porque sus motores fallaron: se aparta y se prueba otra.
-    /// Si no queda ninguna, la página vacía se deja a la vista: lista qué motores respondieron.
-    fn search_empty(&self, tab: &Rc<Tab>) {
+    /// What the instance served is no use: it is set aside and the next one is tried.
+    /// With none left, the page stays on screen.
+    fn skip_instance(&self, tab: &Rc<Tab>) {
         let has_next = {
             let pending = tab.search.borrow();
             let Some(p) = pending.as_ref() else { return };
@@ -408,6 +418,21 @@ impl TabManager {
             self.search.pick(&p.tried).is_some() && p.tried.len() < MAX_SEARCH_ATTEMPTS
         };
         if has_next {
+            self.try_next_instance(tab);
+        } else {
+            tab.search.replace(None);
+        }
+    }
+
+    /// An empty page is checked against other instances, without holding it against this one.
+    fn empty_answer(&self, tab: &Rc<Tab>) {
+        let ask_again = {
+            let mut pending = tab.search.borrow_mut();
+            let Some(p) = pending.as_mut() else { return };
+            p.empty += 1;
+            p.empty < SEARCH_EMPTY_VERDICT && p.tried.len() < MAX_SEARCH_ATTEMPTS && self.search.pick(&p.tried).is_some()
+        };
+        if ask_again {
             self.try_next_instance(tab);
         } else {
             tab.search.replace(None);
@@ -1084,41 +1109,55 @@ impl TabManager {
         });
         let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
         wv.connect_load_changed(move |wv, event| {
-            let Some(t) = t.upgrade() else { return };
             if event != LoadEvent::Finished {
                 return;
             }
-            // La búsqueda termina al cargar la página de la instancia elegida.
-            let loaded = wv.uri().is_some_and(|uri| {
-                t.search
-                    .borrow()
-                    .as_ref()
-                    .and_then(|s| s.instance.as_deref())
-                    .is_some_and(|b| uri.starts_with(b))
-            });
-            if !loaded {
+            if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
+                m.check_search_page(&t, wv, false);
+            }
+        });
+    }
+
+    /// Judges the page of the instance chosen for the search in course. `last_chance` is the
+    /// second look at a page that was not showing results.
+    fn check_search_page(&self, tab: &Rc<Tab>, wv: &WebView, last_chance: bool) {
+        let pending = tab.search.borrow().as_ref().and_then(|s| Some((s.serial, s.instance.clone()?, s.query.clone())));
+        let Some((serial, base, query)) = pending else { return };
+        if !wv.uri().is_some_and(|uri| uri.starts_with(&base)) {
+            return;
+        }
+        let (m, t, wv) = (self.weak.clone(), Rc::downgrade(tab), wv.clone());
+        glib::spawn_future_local(async move {
+            let json = wv
+                .evaluate_javascript_future(search::EXTRACT_SCRIPT, Some(search::EXTRACT_WORLD), None)
+                .await
+                .map(|v| v.to_str().to_string())
+                .unwrap_or_default();
+            let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) else { return };
+            // The person may have asked for something else, or the instance may be gone already.
+            let current = |t: &Tab| t.search.borrow().as_ref().is_some_and(|s| s.serial == serial && s.instance.as_ref() == Some(&base));
+            if !current(&t) {
                 return;
             }
-            // Una página de resultados vacía por motores caídos (p. ej. «suspendido: demasiadas peticiones»)
-            // no sirve: se prueba otra instancia. Vacía sin fallos, o con resultados, termina la búsqueda.
-            let Some(serial) = t.search.borrow().as_ref().map(|s| s.serial) else { return };
-            let (m, t, wv) = (m.clone(), Rc::downgrade(&t), wv.clone());
-            glib::spawn_future_local(async move {
-                let json = wv
-                    .evaluate_javascript_future(search::EXTRACT_SCRIPT, Some(search::EXTRACT_WORLD), None)
-                    .await
-                    .map(|v| v.to_str().to_string())
-                    .unwrap_or_default();
-                let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) else { return };
-                if t.search.borrow().as_ref().map(|s| s.serial) != Some(serial) {
-                    return;
-                }
-                if search::failed_empty(&json) {
-                    m.search_empty(&t);
-                } else {
+            match search::judge(&json, &query) {
+                Verdict::Results | Verdict::Captcha => {
                     t.search.replace(None);
                 }
-            });
+                Verdict::Useless => m.skip_instance(&t),
+                Verdict::Empty => m.empty_answer(&t),
+                Verdict::NotResults if last_chance => m.skip_instance(&t),
+                Verdict::NotResults => {
+                    let (m, t, wv) = (m.weak.clone(), Rc::downgrade(&t), wv.downgrade());
+                    glib::timeout_add_local_once(SEARCH_GRACE, move || {
+                        let (Some(m), Some(t), Some(wv)) = (m.upgrade(), t.upgrade(), wv.upgrade()) else { return };
+                        let same = t.search.borrow().as_ref().is_some_and(|s| s.serial == serial && s.instance.as_ref() == Some(&base));
+                        // A load in course is judged when it ends.
+                        if same && !wv.is_loading() {
+                            m.check_search_page(&t, &wv, true);
+                        }
+                    });
+                }
+            }
         });
     }
 
@@ -1178,13 +1217,14 @@ impl TabManager {
 
     /// Construye un WebView con los recursos compartidos y lo conecta a su pestaña.
     fn build_webview(&self, tab: &Rc<Tab>, related: Option<&WebView>) -> WebView {
-        let mut b = WebView::builder()
-            .network_session(&self.shared.session)
+        let b = WebView::builder()
             .user_content_manager(&self.shared.user_content)
             .settings(&self.shared.settings);
-        if let Some(r) = related {
-            b = b.related_view(r);
-        }
+        // A related view shares the other's network session and rejects being given one.
+        let b = match related {
+            Some(r) => b.related_view(r),
+            None => b.network_session(&self.shared.session),
+        };
         let wv = b.build();
 
         let (weak_m, weak_t) = (self.weak.clone(), Rc::downgrade(tab));
@@ -1278,6 +1318,7 @@ impl TabManager {
         self.watch_downloads(&wv);
         self.watch_zoom(&wv, tab);
         self.watch_navigation(&wv, tab);
+        watch_fullscreen(&wv, tab);
         // After the search: a failed instance is replaced instead of shown.
         watch_errors(&wv);
         tab.find.attach(&wv);
@@ -1311,6 +1352,44 @@ impl TabManager {
         }
         wv
     }
+}
+
+/// While a page is full screen only the page is shown. WebKit makes the window full screen.
+fn watch_fullscreen(wv: &WebView, tab: &Rc<Tab>) {
+    let full = Rc::new(Cell::new(false));
+    let show_bars = {
+        let tab = Rc::downgrade(tab);
+        move |wv: &WebView, show: bool| {
+            if let Some(toolbar) = wv.ancestor(adw::ToolbarView::static_type()).and_downcast::<adw::ToolbarView>() {
+                toolbar.set_reveal_top_bars(show);
+            }
+            if let Some(t) = tab.upgrade() {
+                t.show_inputs(show);
+            }
+        }
+    };
+    let (flag, bars) = (full.clone(), show_bars.clone());
+    wv.connect_enter_fullscreen(move |wv| {
+        flag.set(true);
+        bars(wv, false);
+        false
+    });
+    let (flag, bars) = (full.clone(), show_bars.clone());
+    wv.connect_leave_fullscreen(move |wv| {
+        flag.set(false);
+        bars(wv, true);
+        false
+    });
+    // Changing or closing the tab takes the page off screen without leaving full screen.
+    wv.connect_unmap(move |wv| {
+        if full.replace(false) {
+            show_bars(wv, true);
+            if let Some(window) = wv.root().and_downcast::<gtk::Window>() {
+                window.unfullscreen();
+            }
+            wv.evaluate_javascript("document.exitFullscreen()", None, None, gio::Cancellable::NONE, |_| {});
+        }
+    });
 }
 
 fn reload_or_stop(wv: &WebView) {

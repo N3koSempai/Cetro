@@ -8,7 +8,8 @@ pub enum Input {
 }
 
 /// - Con esquema (http://, https://, file://, about:) se usa tal cual.
-/// - Algo que parece dominio ("ejemplo.com", "localhost:3000") recibe https://.
+/// - Algo que parece dominio ("ejemplo.com") recibe https://.
+/// - This machine ("localhost:3000", "127.0.0.1", "[::1]") gets http://: local servers rarely have TLS.
 /// - Cualquier otra cosa es una búsqueda (la resuelve `crate::search`).
 pub fn classify(input: &str) -> Input {
     let s = input.trim();
@@ -16,11 +17,31 @@ pub fn classify(input: &str) -> Input {
         return Input::Url(s.to_string());
     }
     let looks_like_host = !s.contains(' ') && (s.contains('.') || s.starts_with("localhost"));
-    if looks_like_host {
+    if !s.contains(' ') && is_loopback(s) {
+        Input::Url(format!("http://{s}"))
+    } else if looks_like_host {
         Input::Url(format!("https://{s}"))
     } else {
         Input::Search(s.to_string())
     }
+}
+
+/// Whether the host of an address typed without a scheme is this machine.
+fn is_loopback(address: &str) -> bool {
+    let authority = address.split(['/', '?', '#']).next().unwrap_or_default();
+    // Anything before an "@" is user data, not the host.
+    if authority.contains('@') {
+        return false;
+    }
+    let host = match authority.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or_default(),
+        None if authority.matches(':').count() == 1 => authority.split(':').next().unwrap_or_default(),
+        None => authority,
+    };
+    let name = host.to_ascii_lowercase();
+    name == "localhost"
+        || name.ends_with(".localhost")
+        || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 /// Codificación porcentual de un parámetro de consulta.
@@ -53,7 +74,16 @@ mod tests {
     #[test]
     fn dominio_recibe_https() {
         assert_eq!(classify("rust-lang.org"), url("https://rust-lang.org"));
-        assert_eq!(classify("localhost:3000"), url("https://localhost:3000"));
+    }
+
+    #[test]
+    fn this_machine_gets_http() {
+        for address in ["localhost", "localhost:3000", "app.localhost/x", "127.0.0.1:8765", "[::1]:80/a"] {
+            assert_eq!(classify(address), url(&format!("http://{address}")), "{address}");
+        }
+        for address in ["localhost.example.com", "127.0.0.1.example.com", "127.0.0.1@example.com", "10.0.0.1"] {
+            assert_eq!(classify(address), url(&format!("https://{address}")), "{address}");
+        }
     }
 
     #[test]

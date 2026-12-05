@@ -22,6 +22,8 @@ pub struct PendingSearch {
     /// Instancia cargándose; `None` mientras se espera la lista.
     pub instance: Option<String>,
     pub tried: Vec<String>,
+    /// Instances that answered with an empty page.
+    pub empty: usize,
     /// Distingue esta búsqueda de las que la sustituyan.
     pub serial: u64,
 }
@@ -234,6 +236,11 @@ impl Tab {
             b.set_visible(!hero);
         }
         self.body.set_visible(!hero);
+    }
+
+    /// Hides the tab's own bar while its page is full screen.
+    pub fn show_inputs(&self, show: bool) {
+        self.inputs.set_visible(show);
     }
 
     pub fn show_zoom(&self, level: f64) {

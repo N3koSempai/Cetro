@@ -35,6 +35,52 @@ pub fn failed_empty(json: &str) -> bool {
         && v["engineErrors"].as_bool() == Some(true)
 }
 
+/// What the common search makes of the page an instance served.
+#[derive(Debug, PartialEq)]
+pub enum Verdict {
+    Results,
+    /// A results page with nothing and no engine failure: true only if other instances agree,
+    /// since some answer every query like this.
+    Empty,
+    /// A results page that is no use: empty because engines failed, or about something else.
+    Useless,
+    /// A check that needs the person: the page stays for them to solve it.
+    Captcha,
+    /// Not a results page (yet): an automatic anti-bot check, an error page of the instance...
+    NotResults,
+}
+
+/// Judges the output of `EXTRACT_SCRIPT` for `query`.
+pub fn judge(json: &str, query: &str) -> Verdict {
+    let v = serde_json::from_str::<serde_json::Value>(json).unwrap_or_default();
+    if v["captcha"].as_bool() == Some(true) {
+        Verdict::Captcha
+    } else if v["done"].as_bool() != Some(true) {
+        Verdict::NotResults
+    } else if failed_empty(json) || off_topic(&v, query) {
+        Verdict::Useless
+    } else if v["count"].as_u64() == Some(0) {
+        Verdict::Empty
+    } else {
+        Verdict::Results
+    }
+}
+
+/// Whether no result at all mentions any word (of more than 3 letters) of the query, as happens
+/// when an instance's engines answer with unrelated pages.
+fn off_topic(page: &serde_json::Value, query: &str) -> bool {
+    let query = web::fold(query);
+    let terms: Vec<&str> = query.split(|c: char| !c.is_alphanumeric()).filter(|t| t.chars().count() > 3).collect();
+    let Some(items) = page["items"].as_array() else { return false };
+    !terms.is_empty()
+        && !items.is_empty()
+        && !items.iter().any(|item| {
+            let text: Vec<&str> = ["title", "snippet", "url"].iter().filter_map(|k| item[*k].as_str()).collect();
+            let text = web::fold(&text.join(" "));
+            terms.iter().any(|t| text.contains(t))
+        })
+}
+
 type Waiter = Box<dyn FnOnce(Result<(), String>)>;
 
 struct Cooldown {
@@ -192,7 +238,20 @@ impl SearchService {
 
 #[cfg(test)]
 mod tests {
-    use super::failed_empty;
+    use super::{failed_empty, judge, Verdict};
+
+    #[test]
+    fn served_pages_are_judged() {
+        let page = r#"{"done":true,"count":1,"items":[{"title":"Google Chrome","url":"https://g.co/chrome","snippet":"A browser"}]}"#;
+        assert_eq!(judge(page, "flatpak sandbox"), Verdict::Useless);
+        assert_eq!(judge(page, "chrome download"), Verdict::Results);
+        // Nothing to compare with: the page is taken as it comes.
+        assert_eq!(judge(page, "c ++"), Verdict::Results);
+        assert_eq!(judge(r#"{"done":true,"count":0,"items":[]}"#, "flatpak"), Verdict::Empty);
+        assert_eq!(judge(r#"{"done":false,"captcha":false}"#, "flatpak"), Verdict::NotResults);
+        assert_eq!(judge(r#"{"done":false,"captcha":true}"#, "flatpak"), Verdict::Captcha);
+        assert_eq!(judge("", "flatpak"), Verdict::NotResults);
+    }
 
     #[test]
     fn vacia_con_motores_caidos_cuenta_como_fallo() {

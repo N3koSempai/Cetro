@@ -70,6 +70,16 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
         .content(&toolbar)
         .build();
     mgr.downloads.set_parent(&window);
+    // A print dialog still open waits in a main loop of its own, which quit() does not end: the
+    // process would stay alive without a window. The session is already saved by then.
+    {
+        let app = app.clone();
+        window.connect_unrealize(move |_| {
+            app.quit();
+            // Never reached when quitting works.
+            glib::timeout_add_seconds_local_once(2, || std::process::exit(0));
+        });
+    }
     // Before the confirmation below, which can stop the signal.
     {
         let m = mgr.clone();
