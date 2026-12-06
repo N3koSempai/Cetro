@@ -42,6 +42,12 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-06" type="development">
+      <description>
+        <p>Alpha: a welcome tour on first start, and a settings dialog to adjust fonts, zoom and the size of the interface.</p>
+        <p xml:lang="es">Alfa: una presentación al abrir por primera vez y un diálogo de ajustes para cambiar las fuentes, el zoom y el tamaño de la interfaz.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-05" type="development">
       <description>
         <p>Alpha: Cetro now speaks English and Spanish, blocks ads and trackers, and gives better AI answers.</p>

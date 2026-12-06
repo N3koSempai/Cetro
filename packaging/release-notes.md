@@ -1,9 +1,9 @@
-**Alpha release.** Cetro now speaks English, blocks ads and trackers, and gives better AI answers. Expect some rough edges.
+**Alpha release.** Cetro now greets you on first start and has a settings dialog. Expect some rough edges.
 
 ### What's new
-- **English and Spanish.** Cetro follows your system language, and uses English for any other.
-- **Ad and tracker blocker, built in.** Pages are cleaner. If a site misbehaves, pause it for that site, for that tab or for 15 minutes, or turn it off.
-- **Better AI answers.** Cetro now runs more than one search for your question and reads the pages it finds, not just their short previews. Answers are tidier.
+- **Welcome tour.** A short presentation the first time you open Cetro, ending with the license (Cetro is source-available software).
+- **Settings.** Choose your fonts, zoom the text only, change the size of the interface and see the status of the ad blocker, all in one place.
+- **Larger text and buttons** in the welcome screen, easier to read and to click.
 
 ### Good to know
 - No private mode, extensions, sync or video calls yet.
@@ -15,12 +15,12 @@
 ### Install or update
 Download the file below and run:
 ```
-flatpak install --user Cetro-0.3.0-x86_64.flatpak
+flatpak install --user Cetro-0.4.0-x86_64.flatpak
 ```
 
 ---
 
 ### En español
-**Versión alfa.** Cetro ahora habla inglés y español según el idioma de tu sistema, bloquea anuncios y rastreadores (puedes
-pausarlo cuando quieras) y responde mejor con la IA, porque hace más de una búsqueda y lee las páginas que encuentra.
-Todavía no tiene modo privado, extensiones, sincronización ni videollamadas, y no se actualiza sola.
+**Versión alfa.** Cetro ahora te recibe con una presentación la primera vez que lo abres y tiene un diálogo de ajustes: fuentes,
+zoom solo del texto, tamaño de la interfaz y estado del bloqueador. Los botones y el texto de la pantalla de bienvenida son más
+grandes. Todavía no tiene modo privado, extensiones, sincronización ni videollamadas, y no se actualiza sola.
