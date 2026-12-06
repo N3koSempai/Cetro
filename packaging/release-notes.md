@@ -10,10 +10,3 @@ Download the file below and run:
 ```
 flatpak install --user Cetro-0.4.0-x86_64.flatpak
 ```
-
----
-
-### En español
-**Versión alfa.** Cetro ahora te recibe con una presentación la primera vez que lo abres y tiene un diálogo de ajustes: fuentes,
-zoom solo del texto, tamaño de la interfaz y estado del bloqueador. Los botones y el texto de la pantalla de bienvenida son más
-grandes.
