@@ -4,6 +4,7 @@
 //! reconstruye desde una lista blanca de etiquetas, sin imágenes ni scripts. Aquí solo se valida la
 //! respuesta y se pinta con una plantilla propia bajo una CSP que prohíbe todo salvo el estilo.
 
+use crate::i18n::{tr, trf};
 use gtk::glib::{self, markup_escape_text as esc};
 use serde_json::Value;
 
@@ -91,7 +92,7 @@ pub fn render(a: &Article) -> String {
     if !origin.is_empty() {
         meta.push(format!("<a href=\"{}\" rel=\"noopener noreferrer\">{}</a>", esc(&a.url), esc(&origin)));
     }
-    meta.push(format!("{minutes} min de lectura"));
+    meta.push(esc(&trf("{n} min read", &[("n", &minutes.to_string())])).to_string());
     let lang = if a.lang.is_empty() { String::new() } else { format!(" lang=\"{}\"", esc(&a.lang)) };
     format!(
         "<!doctype html><html{lang} dir=\"{dir}\"><meta charset=utf-8>\
@@ -112,11 +113,14 @@ pub fn render_failure(url: &str) -> String {
     format!(
         "<!doctype html><meta charset=utf-8>\
          <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\
-         <title>Modo lectura</title><style>{base}{STYLE}</style>\
-         <main><header><h1>Esta página no tiene un artículo que leer</h1></header>\
-         <p>El modo lectura funciona con páginas de texto (noticias, blogs, documentación). \
-         Vuelve atrás para seguir en {}.</p></main>",
-        esc(&host(url)),
+         <title>{title}</title><style>{base}{STYLE}</style>\
+         <main><header><h1>{heading}</h1></header><p>{text}</p></main>",
+        title = esc(&tr("Reader mode")),
+        heading = esc(&tr("This page has no article to read")),
+        text = esc(&trf(
+            "Reader mode works with text pages (news, blogs, documentation). Go back to keep browsing {site}.",
+            &[("site", &host(url))],
+        )),
         base = crate::theme::PAGE_CSS,
     )
 }
@@ -145,7 +149,7 @@ mod tests {
         let html = render(&parse(&json("<p>texto</p>")).unwrap());
         assert!(html.contains("&lt;b&gt;Hola&lt;/b&gt; &amp; adiós"));
         assert!(!html.contains("<b>Hola"));
-        assert!(html.contains("3 min de lectura"));
+        assert!(html.contains("3 min read"));
         assert!(html.contains("<article><p>texto</p></article>"));
         assert!(html.contains("default-src 'none'"));
     }

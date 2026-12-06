@@ -1,6 +1,7 @@
 //! Lista de instancias SearXNG de searx.space: filtro, orden y formato de caché.
 //! Lógica pura, sin red ni disco (ver docs/searxng.md §2 y §4).
 
+use crate::i18n::{tr, trf};
 use serde_json::{json, Value};
 
 /// Antigüedad a partir de la cual la lista se refresca.
@@ -80,13 +81,13 @@ fn sort(list: &mut [Instance]) {
 
 /// Interpreta `instances.json` de searx.space.
 pub fn parse_source(bytes: &[u8], now: u64) -> Result<List, String> {
-    let root: Value = serde_json::from_slice(bytes).map_err(|e| format!("JSON no válido: {e}"))?;
+    let root: Value = serde_json::from_slice(bytes).map_err(|e| trf("invalid JSON: {error}", &[("error", &e.to_string())]))?;
     let all = root["instances"]
         .as_object()
-        .ok_or("la respuesta no contiene «instances»")?;
+        .ok_or_else(|| tr("the response has no “instances”"))?;
     let mut instances: Vec<Instance> = all.iter().filter_map(|(u, v)| parse_instance(u, v)).collect();
     if instances.is_empty() {
-        return Err("ninguna instancia cumple los requisitos".into());
+        return Err(tr("no instance meets the requirements"));
     }
     sort(&mut instances);
     Ok(List { fetched_at: now, instances })

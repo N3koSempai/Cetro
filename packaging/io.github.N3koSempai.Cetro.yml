@@ -5,6 +5,8 @@ sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 command: cetro-browser
+# The release is a single-file bundle, which carries no .Locale extension: keep the translations in the app.
+separate-locales: false
 
 finish-args:
   - --share=ipc
@@ -32,10 +34,12 @@ modules:
     build-options:
       env:
         CARGO_HOME: /run/build/cetro-browser/cargo
+        CETRO_LOCALEDIR: /app/share/locale
     build-commands:
       - cargo --offline fetch --manifest-path Cargo.toml --verbose
       - cargo --offline build --release --locked
       - install -Dm755 target/release/cetro-browser /app/bin/cetro-browser
+      - for lang in $(grep -v "^#" po/LINGUAS); do mkdir -p /app/share/locale/$lang/LC_MESSAGES && msgfmt --check -o /app/share/locale/$lang/LC_MESSAGES/cetro-browser.mo po/$lang.po || exit 1; done
       - install -Dm644 packaging/fonts.conf /app/etc/cetro/fonts.conf
       - install -Dm644 packaging/io.github.N3koSempai.Cetro.desktop /app/share/applications/io.github.N3koSempai.Cetro.desktop
       - install -Dm644 packaging/io.github.N3koSempai.Cetro.metainfo.xml /app/share/metainfo/io.github.N3koSempai.Cetro.metainfo.xml

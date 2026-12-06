@@ -1,6 +1,7 @@
 //! From list texts to WebKit content rules and to the engine that picks scriptlets. Runs off the
 //! main thread: nothing here touches GTK or WebKit.
 
+use crate::i18n::tr;
 use adblock::content_blocking::{CbAction, CbRule, CbTrigger, CbType};
 use adblock::lists::{FilterSet, ParseOptions};
 use adblock::resources::PermissionMask;
@@ -188,7 +189,7 @@ fn group(rules: Vec<CbRule>, sources: &[Source]) -> Result<(Vec<String>, usize),
 fn convert(set: FilterSet) -> Result<Vec<CbRule>, String> {
     set.into_content_blocking()
         .map(|(rules, _)| rules)
-        .map_err(|()| "no se pudieron convertir las listas".to_string())
+        .map_err(|()| tr("the lists could not be converted"))
 }
 
 pub fn compile(sources: &[Source]) -> Result<Compiled, String> {

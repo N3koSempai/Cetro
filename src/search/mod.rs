@@ -7,6 +7,7 @@ mod hidden;
 mod instances;
 pub mod web;
 
+use crate::i18n::{tr, trf};
 use gtk::glib;
 use instances::List;
 use soup::prelude::*;
@@ -125,10 +126,10 @@ async fn download() -> Result<List, String> {
         .await
         .map_err(|e| e.to_string())?;
     if msg.status() != soup::Status::Ok {
-        return Err(format!("searx.space respondió {:?}", msg.status()));
+        return Err(trf("searx.space answered {status}", &[("status", &format!("{:?}", msg.status()))]));
     }
     if body.len() > MAX_BYTES {
-        return Err("respuesta demasiado grande".into());
+        return Err(tr("response too large"));
     }
     instances::parse_source(&body, now_secs())
 }
@@ -190,13 +191,13 @@ impl SearchService {
                 let outcome = match result {
                     Ok(list) => {
                         if let Err(e) = save(&list) {
-                            eprintln!("[search] no se pudo guardar la lista: {e}");
+                            eprintln!("[search] cannot save the list: {e}");
                         }
                         s.list = Some(list);
                         Ok(())
                     }
                     Err(e) => {
-                        eprintln!("[search] no se pudo actualizar la lista de instancias: {e}");
+                        eprintln!("[search] cannot update the list of instances: {e}");
                         // Si hay una lista anterior, se conserva y se sigue usando.
                         if s.list.is_some() { Ok(()) } else { Err(e) }
                     }

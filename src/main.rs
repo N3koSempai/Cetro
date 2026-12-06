@@ -4,6 +4,7 @@ mod blocker;
 mod downloads;
 mod errors;
 mod find;
+mod i18n;
 mod library;
 mod passwords;
 mod permissions;
@@ -18,6 +19,7 @@ mod theme;
 mod url;
 mod zoom;
 
+use crate::i18n::{tr, trf};
 use adw::prelude::*;
 use gtk::{gio, glib};
 use std::cell::RefCell;
@@ -32,7 +34,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     let tab_bar = adw::TabBar::builder().view(&tab_view).autohide(false).build();
 
     let new_tab_btn = gtk::Button::from_icon_name("tab-new-symbolic");
-    new_tab_btn.set_tooltip_text(Some("Nueva pestaña (Ctrl+T)"));
+    new_tab_btn.set_tooltip_text(Some(&tr("New tab (Ctrl+T)")));
     new_tab_btn.set_action_name(Some("win.new-tab"));
     let header = adw::HeaderBar::new();
     header.pack_start(&new_tab_btn);
@@ -40,15 +42,15 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     let mgr: Rc<TabManager> = TabManager::new(tab_view.clone());
     let downloads_btn = downloads::ui::button(mgr.downloads.clone());
     let menu = gio::Menu::new();
-    menu.append(Some("Marcadores"), Some("win.bookmarks"));
-    menu.append(Some("Historial"), Some("win.history"));
-    menu.append(Some("Reabrir pestaña cerrada"), Some("win.reopen-tab"));
-    menu.append(Some("Restaurar pestañas al abrir"), Some("win.restore-session"));
-    menu.append(Some("Contraseñas"), Some("win.passwords"));
-    menu.append(Some("Ofrecer guardar contraseñas"), Some("win.save-passwords"));
-    menu.append(Some("Olvidar los permisos de este sitio"), Some("win.forget-permissions"));
+    menu.append(Some(&tr("Bookmarks")), Some("win.bookmarks"));
+    menu.append(Some(&tr("History")), Some("win.history"));
+    menu.append(Some(&tr("Reopen closed tab")), Some("win.reopen-tab"));
+    menu.append(Some(&tr("Restore tabs on startup")), Some("win.restore-session"));
+    menu.append(Some(&tr("Passwords")), Some("win.passwords"));
+    menu.append(Some(&tr("Offer to save passwords")), Some("win.save-passwords"));
+    menu.append(Some(&tr("Forget this site's permissions")), Some("win.forget-permissions"));
     let menu_btn = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).primary(true).build();
-    menu_btn.set_tooltip_text(Some("Menú"));
+    menu_btn.set_tooltip_text(Some(&tr("Menu")));
     header.pack_end(&menu_btn);
     header.pack_end(&downloads_btn);
     header.pack_end(&blocker::ui::button(mgr.clone()));
@@ -279,9 +281,9 @@ fn confirm_close_while_downloading(window: &adw::ApplicationWindow, downloads: R
         }
         let dialog = gtk::AlertDialog::builder()
             .modal(true)
-            .message("¿Salir y cancelar las descargas?")
-            .detail(format!("Descargas en curso: {running}."))
-            .buttons(["Seguir descargando", "Salir"])
+            .message(tr("Quit and cancel the downloads?"))
+            .detail(trf("Downloads in progress: {n}.", &[("n", &running.to_string())]))
+            .buttons([tr("Keep downloading"), tr("Quit")])
             .cancel_button(0)
             .default_button(0)
             .build();
@@ -302,6 +304,7 @@ fn is_diagnostic() -> bool {
 }
 
 fn main() -> glib::ExitCode {
+    i18n::init();
     // One process owns the profile: later launches hand their address to it. The diagnostic modes
     // keep their own process, since they depend on its environment.
     let mut flags = gio::ApplicationFlags::HANDLES_COMMAND_LINE;

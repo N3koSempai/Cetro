@@ -1,0 +1,993 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the cetro-browser package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: cetro-browser\n"
+"Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
+"POT-Creation-Date: 2026-12-05 19:43-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/ai/hetairos.rs:88
+msgid ""
+"This version of Hetairos does not support per-app permission. Update it."
+msgstr ""
+
+#: src/ai/hetairos.rs:97
+msgid "Access to Hetairos was not allowed. Wait a minute before asking again."
+msgstr ""
+
+#: src/ai/hetairos.rs:102
+msgid "Hetairos did not answer in time or was closed."
+msgstr ""
+
+#: src/ai/hetairos.rs:114
+msgid "Hetairos returned an unexpected reply."
+msgstr ""
+
+#: src/ai/hetairos.rs:125
+#, rust-format
+msgid "Could not save the Hetairos permission: {error}"
+msgstr ""
+
+#: src/ai/mod.rs:50
+msgid "Could not open it: Hetairos AI was not found."
+msgstr ""
+
+#: src/ai/mod.rs:51
+msgid "Could not open Hetairos AI."
+msgstr ""
+
+#: src/ai/mod.rs:52
+#, rust-format
+msgid "Could not open it: {error}"
+msgstr ""
+
+#: src/ai/mod.rs:112
+msgid "Preparing the search…"
+msgstr ""
+
+#: src/ai/mod.rs:117
+msgid "If Hetairos asks for permission, answer in its dialog…"
+msgstr ""
+
+#: src/ai/mod.rs:122
+msgid "Preparing the search: waiting for Hetairos to be free…"
+msgstr ""
+
+#: src/ai/mod.rs:150
+msgid "Search"
+msgid_plural "Searches"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ai/mod.rs:151
+#, rust-format
+msgid "“{query}”"
+msgstr ""
+
+#: src/ai/mod.rs:162
+msgid "Searching the web…"
+msgstr ""
+
+#: src/ai/mod.rs:165
+#, rust-format
+msgid "Searching the web ({current} of {total})…"
+msgstr ""
+
+#: src/ai/mod.rs:205
+msgid "Reading the sources…"
+msgstr ""
+
+#: src/ai/mod.rs:215
+msgid "Waiting for a turn to use the model…"
+msgstr ""
+
+#: src/ai/mod.rs:220
+msgid "Hetairos is busy. The answer will be generated when it finishes…"
+msgstr ""
+
+#: src/ai/mod.rs:222
+msgid "Hetairos is generating the answer. It may take several minutes…"
+msgstr ""
+
+#: src/ai/mod.rs:245
+msgid "Looking for a picture…"
+msgstr ""
+
+#: src/ai/mod.rs:258
+#, rust-format
+msgid ""
+"Prepare: {plan} s · Search: {search} s · Read: {reading} s · Answer: "
+"{answer} s · Pages read: {pages} (only the snippet of the rest). AI can make "
+"mistakes: check the sources."
+msgstr ""
+
+#: src/ai/render.rs:183
+msgid "Sources"
+msgstr ""
+
+#: src/ai/render.rs:211 src/errors.rs:41
+msgid "Try again"
+msgstr ""
+
+#: src/ai/render.rs:214
+msgid "Hetairos AI was not found"
+msgstr ""
+
+#: src/ai/render.rs:215
+msgid ""
+"AI search needs it. Install it or, if you already have it, open it and try "
+"again."
+msgstr ""
+
+#: src/ai/render.rs:216
+msgid "Install"
+msgstr ""
+
+#: src/ai/render.rs:219
+msgid "Hetairos AI needs a license"
+msgstr ""
+
+#: src/ai/render.rs:220
+msgid "It has no active license. Open it to activate one and try again."
+msgstr ""
+
+#: src/ai/render.rs:221
+msgid "Open Hetairos"
+msgstr ""
+
+#: src/ai/render.rs:223
+msgid "Could not use Hetairos AI"
+msgstr ""
+
+#: src/blocker/compile.rs:192
+msgid "the lists could not be converted"
+msgstr ""
+
+#: src/blocker/lists.rs:43
+msgid "EasyList (ads)"
+msgstr ""
+
+#: src/blocker/lists.rs:44
+msgid "EasyPrivacy (trackers)"
+msgstr ""
+
+#: src/blocker/lists.rs:45
+msgid "uBlock Origin: filters"
+msgstr ""
+
+#: src/blocker/lists.rs:46
+msgid "uBlock Origin: privacy"
+msgstr ""
+
+#: src/blocker/lists.rs:47
+msgid "uBlock Origin: quick fixes"
+msgstr ""
+
+#: src/blocker/lists.rs:48
+msgid "uBlock Origin: unbreak"
+msgstr ""
+
+#: src/blocker/lists.rs:49
+msgid "Spanish"
+msgstr ""
+
+#: src/blocker/lists.rs:50
+msgid "German"
+msgstr ""
+
+#: src/blocker/lists.rs:51
+msgid "French"
+msgstr ""
+
+#: src/blocker/lists.rs:52
+msgid "Italian"
+msgstr ""
+
+#: src/blocker/lists.rs:53
+msgid "Portuguese"
+msgstr ""
+
+#: src/blocker/lists.rs:54
+msgid "Dutch"
+msgstr ""
+
+#: src/blocker/lists.rs:55
+msgid "Cookie notices"
+msgstr ""
+
+#: src/blocker/lists.rs:56
+msgid "Annoyances (pop-ups, newsletters)"
+msgstr ""
+
+#: src/blocker/lists.rs:131
+msgid "no headers"
+msgstr ""
+
+#: src/blocker/lists.rs:147
+#, rust-format
+msgid "answered {status}"
+msgstr ""
+
+#: src/blocker/lists.rs:150 src/search/mod.rs:132
+msgid "response too large"
+msgstr ""
+
+#: src/blocker/lists.rs:184
+msgid "too many included files"
+msgstr ""
+
+#: src/blocker/lists.rs:188
+#, rust-format
+msgid "could not read {name}"
+msgstr ""
+
+#: src/blocker/mod.rs:434
+msgid "the response is not a filter list"
+msgstr ""
+
+#: src/blocker/mod.rs:522
+msgid "converting the lists failed"
+msgstr ""
+
+#: src/blocker/mod.rs:530
+#, rust-format
+msgid "WebKit could not compile the filters: {error}"
+msgstr ""
+
+#: src/blocker/scriptlets.rs:115
+msgid "too many modules"
+msgstr ""
+
+#: src/blocker/scriptlets.rs:118
+#, rust-format
+msgid "no content: {url}"
+msgstr ""
+
+#: src/blocker/scriptlets.rs:137
+#, rust-format
+msgid "the scriptlets could not be read: {error}"
+msgstr ""
+
+#: src/blocker/scriptlets.rs:139
+msgid "no result"
+msgstr ""
+
+#: src/blocker/scriptlets.rs:158
+msgid "no scriptlets found"
+msgstr ""
+
+#: src/blocker/ui.rs:19
+msgid "Preparing the lists…"
+msgstr ""
+
+#: src/blocker/ui.rs:19
+msgid "No lists yet"
+msgstr ""
+
+#: src/blocker/ui.rs:25 src/i18n.rs:94 src/i18n.rs:95
+#, rust-format
+msgid "{n} rule"
+msgid_plural "{n} rules"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/blocker/ui.rs:28
+msgid "updating…"
+msgstr ""
+
+#: src/blocker/ui.rs:50
+msgid "Pause on this tab"
+msgstr ""
+
+#: src/blocker/ui.rs:51
+#, rust-format
+msgid "Pause for {n} minute"
+msgid_plural "Pause for {n} minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/blocker/ui.rs:52
+msgid "Blocker enabled"
+msgstr ""
+
+#: src/blocker/ui.rs:55
+msgid "Blocker settings…"
+msgstr ""
+
+#: src/blocker/ui.rs:73
+msgid "Ad blocker"
+msgstr ""
+
+#: src/blocker/ui.rs:87
+#, rust-format
+msgid "Pause on {site}"
+msgstr ""
+
+#: src/blocker/ui.rs:88
+msgid "Pause on this site"
+msgstr ""
+
+#: src/blocker/ui.rs:171
+msgid "Blocker"
+msgstr ""
+
+#: src/blocker/ui.rs:189
+msgid "Lists"
+msgstr ""
+
+#: src/blocker/ui.rs:200
+msgid "Custom filters (uBlock Origin syntax, one per line)"
+msgstr ""
+
+#: src/blocker/ui.rs:211
+msgid "Update now"
+msgstr ""
+
+#: src/blocker/ui.rs:212
+msgid "Save and apply"
+msgstr ""
+
+#: src/downloads/http.rs:111
+msgid "the server compressed the response"
+msgstr ""
+
+#: src/downloads/http.rs:116
+msgid "the server returned a fragment that does not match"
+msgstr ""
+
+#: src/downloads/http.rs:123
+msgid "the response is not the same"
+msgstr ""
+
+#: src/downloads/http.rs:129
+#, rust-format
+msgid "the server answered {status}"
+msgstr ""
+
+#: src/downloads/http.rs:173
+msgid "could not write the file"
+msgstr ""
+
+#: src/downloads/http.rs:244
+msgid "unsupported address"
+msgstr ""
+
+#: src/downloads/http.rs:276
+#, rust-format
+msgid "could not write: {error}"
+msgstr ""
+
+#: src/downloads/http.rs:281
+msgid "redirect without a destination"
+msgstr ""
+
+#: src/downloads/http.rs:291 src/downloads/mod.rs:742
+msgid "The connection dropped before finishing"
+msgstr ""
+
+#: src/downloads/http.rs:292
+msgid "the server sent more data than announced"
+msgstr ""
+
+#: src/downloads/mod.rs:376
+msgid "This kind of file can run code on your computer."
+msgstr ""
+
+#: src/downloads/mod.rs:379
+msgid "It is sent unencrypted: someone on the network could have changed it."
+msgstr ""
+
+#: src/downloads/mod.rs:384
+msgid "This site is starting many downloads in a row."
+msgstr ""
+
+#: src/downloads/mod.rs:392
+#, rust-format
+msgid "Download “{name}”?"
+msgstr ""
+
+#: src/downloads/mod.rs:393
+#, rust-format
+msgid "From: {origin}"
+msgstr ""
+
+#: src/downloads/mod.rs:394 src/downloads/ui.rs:192 src/downloads/ui.rs:240
+#: src/downloads/ui.rs:245 src/library.rs:116
+msgid "Cancel"
+msgstr ""
+
+#: src/downloads/mod.rs:394
+msgid "Save as…"
+msgstr ""
+
+#: src/downloads/mod.rs:394 src/passwords/mod.rs:106 src/passwords/mod.rs:227
+msgid "Save"
+msgstr ""
+
+#: src/downloads/mod.rs:408
+msgid "Save as"
+msgstr ""
+
+#: src/downloads/mod.rs:608
+msgid "redirect not allowed"
+msgstr ""
+
+#: src/downloads/mod.rs:655
+#, rust-format
+msgid "could not save: {error}"
+msgstr ""
+
+#: src/downloads/mod.rs:679
+msgid "The content is a program, although the name does not say so."
+msgstr ""
+
+#: src/downloads/mod.rs:701
+msgid "The file does not match the digest the server declared."
+msgstr ""
+
+#: src/downloads/mod.rs:772
+msgid "Download complete"
+msgstr ""
+
+#: src/downloads/mod.rs:947
+msgid "Interrupted when the browser was closed"
+msgstr ""
+
+#: src/downloads/policy.rs:140
+msgid "content generated by the page"
+msgstr ""
+
+#: src/downloads/policy.rs:228
+#, rust-format
+msgid "{received} of {total}"
+msgstr ""
+
+#: src/downloads/policy.rs:237
+#, rust-format
+msgid "{time} left"
+msgstr ""
+
+#: src/downloads/ui.rs:37
+msgid "Downloads"
+msgstr ""
+
+#: src/downloads/ui.rs:38
+msgid "Clear list"
+msgstr ""
+
+#: src/downloads/ui.rs:39
+msgid "Does not delete the files"
+msgstr ""
+
+#: src/downloads/ui.rs:53
+msgid "Always ask where to save"
+msgstr ""
+
+#: src/downloads/ui.rs:61
+msgid "Record in each file where it was downloaded from"
+msgstr ""
+
+#: src/downloads/ui.rs:71
+msgid "Downloads (Ctrl+J)"
+msgstr ""
+
+#: src/downloads/ui.rs:121
+msgid "Waiting for confirmation"
+msgstr ""
+
+#: src/downloads/ui.rs:123
+msgid "Paused"
+msgstr ""
+
+#: src/downloads/ui.rs:124
+msgid "The file is no longer there"
+msgstr ""
+
+#: src/downloads/ui.rs:126
+msgid "Cancelled"
+msgstr ""
+
+#: src/downloads/ui.rs:127
+#, rust-format
+msgid "Failed: {error}"
+msgstr ""
+
+#: src/downloads/ui.rs:143
+msgid "Paste the published SHA-256 and press Enter"
+msgstr ""
+
+#: src/downloads/ui.rs:149
+msgid "Verify integrity"
+msgstr ""
+
+#: src/downloads/ui.rs:155
+msgid "Calculating…"
+msgstr ""
+
+#: src/downloads/ui.rs:158
+msgid "Could not read the file."
+msgstr ""
+
+#: src/downloads/ui.rs:165
+msgid "It matches."
+msgstr ""
+
+#: src/downloads/ui.rs:168
+#, rust-format
+msgid "It does NOT match. SHA-256 of the file: {hash}"
+msgstr ""
+
+#: src/downloads/ui.rs:190
+#, rust-format
+msgid "Open “{name}”?"
+msgstr ""
+
+#: src/downloads/ui.rs:191
+msgid ""
+"It can run code on your computer. Open it only if you trust where it came "
+"from."
+msgstr ""
+
+#: src/downloads/ui.rs:192 src/downloads/ui.rs:250
+msgid "Open"
+msgstr ""
+
+#: src/downloads/ui.rs:202
+msgid "Could not open the file"
+msgstr ""
+
+#: src/downloads/ui.rs:213
+msgid "Could not open the folder"
+msgstr ""
+
+#: src/downloads/ui.rs:238
+msgid "Pause"
+msgstr ""
+
+#: src/downloads/ui.rs:244
+msgid "Resume"
+msgstr ""
+
+#: src/downloads/ui.rs:252
+msgid "Show in folder"
+msgstr ""
+
+#: src/downloads/ui.rs:255
+msgid "Move to trash"
+msgstr ""
+
+#: src/downloads/ui.rs:257
+msgid "Could not move it to the trash"
+msgstr ""
+
+#: src/downloads/ui.rs:262
+msgid "Download again"
+msgstr ""
+
+#: src/downloads/ui.rs:264
+msgid "Remove"
+msgstr ""
+
+#: src/downloads/ui.rs:281
+msgid "No downloads."
+msgstr ""
+
+#: src/errors.rs:19
+msgid "is not signed by a known authority"
+msgstr ""
+
+#: src/errors.rs:20
+msgid "belongs to another site"
+msgstr ""
+
+#: src/errors.rs:21
+msgid "is not valid yet"
+msgstr ""
+
+#: src/errors.rs:22
+msgid "has expired"
+msgstr ""
+
+#: src/errors.rs:23
+msgid "has been revoked"
+msgstr ""
+
+#: src/errors.rs:24
+msgid "uses an insecure algorithm"
+msgstr ""
+
+#: src/errors.rs:31
+msgid "could not be validated"
+msgstr ""
+
+#: src/find.rs:21
+msgid "No results"
+msgstr ""
+
+#: src/find.rs:22
+#, rust-format
+msgid "More than {n}"
+msgstr ""
+
+#: src/find.rs:23
+#, rust-format
+msgid "{current} of {total}"
+msgstr ""
+
+#: src/find.rs:51
+msgid "Find in page"
+msgstr ""
+
+#: src/find.rs:54
+msgid "Previous (Shift+Enter)"
+msgstr ""
+
+#: src/find.rs:56
+msgid "Next (Enter)"
+msgstr ""
+
+#: src/find.rs:58
+msgid "Match case"
+msgstr ""
+
+#: src/find.rs:60
+msgid "Close (Esc)"
+msgstr ""
+
+#. TRANSLATORS: the code of the language of this catalogue, for example "es".
+#: src/i18n.rs:69
+msgid "language-code"
+msgstr ""
+
+#: src/library.rs:60 src/library.rs:116
+msgid "Delete"
+msgstr ""
+
+#: src/library.rs:81
+msgid "Search…"
+msgstr ""
+
+#: src/library.rs:114
+#, rust-format
+msgid "{action}?"
+msgstr ""
+
+#: src/library.rs:115
+msgid "This cannot be undone."
+msgstr ""
+
+#: src/library.rs:137
+msgid "Library"
+msgstr ""
+
+#: src/main.rs:37
+msgid "New tab (Ctrl+T)"
+msgstr ""
+
+#: src/main.rs:45 src/tabs/manager.rs:972
+msgid "Bookmarks"
+msgstr ""
+
+#: src/main.rs:46 src/tabs/manager.rs:996
+msgid "History"
+msgstr ""
+
+#: src/main.rs:47
+msgid "Reopen closed tab"
+msgstr ""
+
+#: src/main.rs:48
+msgid "Restore tabs on startup"
+msgstr ""
+
+#: src/main.rs:49 src/tabs/manager.rs:933
+msgid "Passwords"
+msgstr ""
+
+#: src/main.rs:50
+msgid "Offer to save passwords"
+msgstr ""
+
+#: src/main.rs:51
+msgid "Forget this site's permissions"
+msgstr ""
+
+#: src/main.rs:53
+msgid "Menu"
+msgstr ""
+
+#: src/main.rs:284
+msgid "Quit and cancel the downloads?"
+msgstr ""
+
+#: src/main.rs:285
+#, rust-format
+msgid "Downloads in progress: {n}."
+msgstr ""
+
+#: src/main.rs:286
+msgid "Keep downloading"
+msgstr ""
+
+#: src/main.rs:286
+msgid "Quit"
+msgstr ""
+
+#: src/passwords/mod.rs:104
+msgid "Never for this site"
+msgstr ""
+
+#: src/passwords/mod.rs:105 src/permissions.rs:238
+msgid "Not now"
+msgstr ""
+
+#: src/passwords/mod.rs:221
+#, rust-format
+msgid "Update the password on {site}?"
+msgstr ""
+
+#: src/passwords/mod.rs:222
+#, rust-format
+msgid "Update the password of {user} on {site}?"
+msgstr ""
+
+#: src/passwords/mod.rs:223
+#, rust-format
+msgid "Save the password on {site}?"
+msgstr ""
+
+#: src/passwords/mod.rs:224
+#, rust-format
+msgid "Save the password of {user} on {site}?"
+msgstr ""
+
+#: src/passwords/mod.rs:227
+msgid "Update"
+msgstr ""
+
+#: src/passwords/mod.rs:253
+#, rust-format
+msgid "Could not save the password: {error}"
+msgstr ""
+
+#: src/permissions.rs:37
+msgid "know your location"
+msgstr ""
+
+#: src/permissions.rs:38
+msgid "send you notifications"
+msgstr ""
+
+#: src/permissions.rs:39
+msgid "use your camera"
+msgstr ""
+
+#: src/permissions.rs:40
+msgid "use your microphone"
+msgstr ""
+
+#: src/permissions.rs:41
+msgid "see your screen"
+msgstr ""
+
+#: src/permissions.rs:42
+msgid "play protected content (DRM)"
+msgstr ""
+
+#: src/permissions.rs:43
+msgid "use your cookies from another site"
+msgstr ""
+
+#: src/permissions.rs:234
+msgid "Block"
+msgstr ""
+
+#: src/permissions.rs:235
+msgid "Allow this time"
+msgstr ""
+
+#: src/permissions.rs:236
+msgid "Always allow"
+msgstr ""
+
+#: src/permissions.rs:311
+#, rust-format
+msgid "{first} and {second}"
+msgstr ""
+
+#: src/permissions.rs:313
+#, rust-format
+msgid "{site} wants to {actions}."
+msgstr ""
+
+#: src/reader/mod.rs:95
+#, rust-format
+msgid "{n} min read"
+msgstr ""
+
+#: src/reader/mod.rs:118
+msgid "Reader mode"
+msgstr ""
+
+#: src/reader/mod.rs:119
+msgid "This page has no article to read"
+msgstr ""
+
+#: src/reader/mod.rs:121
+#, rust-format
+msgid ""
+"Reader mode works with text pages (news, blogs, documentation). Go back to "
+"keep browsing {site}."
+msgstr ""
+
+#: src/search/hidden.rs:132
+#, rust-format
+msgid "Verification for {host}"
+msgstr ""
+
+#: src/search/instances.rs:84
+#, rust-format
+msgid "invalid JSON: {error}"
+msgstr ""
+
+#: src/search/instances.rs:87
+msgid "the response has no “instances”"
+msgstr ""
+
+#: src/search/instances.rs:90
+msgid "no instance meets the requirements"
+msgstr ""
+
+#: src/search/mod.rs:129
+#, rust-format
+msgid "searx.space answered {status}"
+msgstr ""
+
+#: src/search/web.rs:205 src/tabs/manager.rs:363
+#, rust-format
+msgid "Could not get the list of instances: {error}"
+msgstr ""
+
+#: src/search/web.rs:228
+msgid "The verification the search engine asked for was not completed."
+msgstr ""
+
+#: src/search/web.rs:261
+msgid "There are no results about that."
+msgstr ""
+
+#: src/search/web.rs:267
+#, rust-format
+msgid ""
+"The search could not be completed: {n} instance was tried and gave no "
+"results. Try again later."
+msgid_plural ""
+"The search could not be completed: {n} instances were tried and gave no "
+"results. Try again later."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/tabs/manager.rs:223 src/tabs/manager.rs:1213
+msgid "New tab"
+msgstr ""
+
+#: src/tabs/manager.rs:352
+msgid "Getting search instances from searx.space…"
+msgstr ""
+
+#: src/tabs/manager.rs:383
+msgid "No available search instance has answered."
+msgstr ""
+
+#: src/tabs/manager.rs:445
+msgid "Press Enter in the search bar to try again."
+msgstr ""
+
+#: src/tabs/manager.rs:454
+msgid "Web search"
+msgstr ""
+
+#: src/tabs/manager.rs:938
+msgid "(no username)"
+msgstr ""
+
+#: src/tabs/manager.rs:939
+msgid "click to copy the password"
+msgstr ""
+
+#: src/tabs/manager.rs:943
+msgid "Never save"
+msgstr ""
+
+#: src/tabs/manager.rs:1006
+msgid "Clear all history"
+msgstr ""
+
+#: src/tabs/manager.rs:1261
+msgid "Untitled"
+msgstr ""
+
+#: src/tabs/manager.rs:1420
+msgid "Could not open the page"
+msgstr ""
+
+#: src/tabs/manager.rs:1426
+msgid "The connection is not secure"
+msgstr ""
+
+#: src/tabs/manager.rs:1428
+#, rust-format
+msgid "The site's certificate {problems}. Nothing has been sent."
+msgstr ""
+
+#: src/tabs/manager.rs:1438
+msgid "The page was using too much memory."
+msgstr ""
+
+#: src/tabs/manager.rs:1439
+msgid "The process showing the page has closed."
+msgstr ""
+
+#: src/tabs/manager.rs:1442
+msgid "The page has crashed"
+msgstr ""
+
+#: src/tabs/tab.rs:97
+msgid "Ask anything you want to know"
+msgstr ""
+
+#: src/tabs/tab.rs:99
+msgid "Ask"
+msgstr ""
+
+#: src/tabs/tab.rs:111
+msgid "Reader mode (text only)"
+msgstr ""
+
+#: src/tabs/tab.rs:112
+msgid "Back (Alt+←)"
+msgstr ""
+
+#: src/tabs/tab.rs:113
+msgid "Forward (Alt+→)"
+msgstr ""
+
+#: src/tabs/tab.rs:114 src/tabs/tab.rs:280
+msgid "Reload (Ctrl+R)"
+msgstr ""
+
+#: src/tabs/tab.rs:116
+msgid "Add or remove bookmark (Ctrl+D)"
+msgstr ""
+
+#: src/tabs/tab.rs:118
+msgid "Fill in a saved password"
+msgstr ""
+
+#: src/tabs/tab.rs:123
+msgid "Search the web or type an address"
+msgstr ""
+
+#: src/tabs/tab.rs:132
+msgid "Reset zoom (Ctrl+0)"
+msgstr ""
+
+#: src/tabs/tab.rs:153
+msgid "local ai · hetairos · answers with sources"
+msgstr ""
+
+#: src/tabs/tab.rs:278
+msgid "Stop"
+msgstr ""

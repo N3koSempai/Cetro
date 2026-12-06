@@ -4,6 +4,7 @@
 //! offered for saving after the person submits them, and filled only when the person asks, only
 //! on the exact secure origin they were saved on. Nothing is ever filled on load.
 
+use crate::i18n::{tr, trf};
 use crate::permissions::secure_origin;
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -100,9 +101,9 @@ impl Passwords {
         bar.add_css_class("toolbar");
         bar.set_visible(false);
         let question = gtk::Label::builder().hexpand(true).xalign(0.0).wrap(true).build();
-        let never = gtk::Button::with_label("Nunca en este sitio");
-        let later = gtk::Button::with_label("Ahora no");
-        let save = gtk::Button::with_label("Guardar");
+        let never = gtk::Button::with_label(&tr("Never for this site"));
+        let later = gtk::Button::with_label(&tr("Not now"));
+        let save = gtk::Button::with_label(&tr("Save"));
         save.add_css_class("suggested-action");
         bar.append(&question);
         for button in [&never, &later, &save] {
@@ -214,10 +215,16 @@ impl Passwords {
                     return;
                 }
             };
-            let user = if login.username.is_empty() { String::new() } else { format!(" de {}", login.username) };
-            let (verb, label) = if update { ("Actualizar", "Actualizar") } else { ("Guardar", "Guardar") };
-            this.question.set_text(&format!("¿{verb} la contraseña{user} en {}?", login.origin));
-            this.save.set_label(label);
+            // Whole sentences: other languages cannot be assembled from parts.
+            let values = [("site", login.origin.as_str()), ("user", login.username.as_str())];
+            let question = match (update, login.username.is_empty()) {
+                (true, true) => trf("Update the password on {site}?", &values),
+                (true, false) => trf("Update the password of {user} on {site}?", &values),
+                (false, true) => trf("Save the password on {site}?", &values),
+                (false, false) => trf("Save the password of {user} on {site}?", &values),
+            };
+            this.question.set_text(&question);
+            this.save.set_label(&if update { tr("Update") } else { tr("Save") });
             this.offered.replace(Some(login));
             this.bar.set_visible(true);
         });
@@ -243,7 +250,7 @@ impl Passwords {
             .await;
             if let Err(e) = stored {
                 // Said where the person was looking: they think it was saved.
-                this.question.set_text(&format!("No se pudo guardar la contraseña: {e}"));
+                this.question.set_text(&trf("Could not save the password: {error}", &[("error", &e.to_string())]));
                 this.offered.replace(Some(login));
                 this.bar.set_visible(true);
             }

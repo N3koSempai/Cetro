@@ -7,6 +7,7 @@
 //! La interfaz de la pestaña (entradas, botones) existe siempre; lo caro, el `WebView`
 //! (y con él el proceso web), solo existe mientras la pestaña está `Live`.
 
+use crate::i18n::tr;
 use super::event::TabId;
 use crate::ask::AskBox;
 use crate::find::FindBar;
@@ -93,9 +94,9 @@ impl Tab {
 
         // Fila 1: input de IA
         let ai_row = gtk::Box::builder().spacing(8).css_classes(["cetro-ask"]).build();
-        let ai_entry = AskBox::new("Pregunta lo que quieras saber");
+        let ai_entry = AskBox::new(&tr("Ask anything you want to know"));
         // The button stays by the last line as the box grows.
-        let ask = gtk::Button::builder().label("Preguntar").valign(gtk::Align::End).css_classes(["suggested-action"]).build();
+        let ask = gtk::Button::builder().label(tr("Ask")).valign(gtk::Align::End).css_classes(["suggested-action"]).build();
         let entry = ai_entry.clone();
         ask.connect_clicked(move |_| entry.submit());
         ai_row.append(&ai_entry.root);
@@ -107,19 +108,19 @@ impl Tab {
         let forward = gtk::Button::from_icon_name("go-next-symbolic");
         let reload = gtk::Button::from_icon_name("view-refresh-symbolic");
         let reader = gtk::Button::from_icon_name("format-justify-left-symbolic");
-        reader.set_tooltip_text(Some("Modo lectura (solo texto)"));
-        back.set_tooltip_text(Some("Atrás (Alt+←)"));
-        forward.set_tooltip_text(Some("Adelante (Alt+→)"));
-        reload.set_tooltip_text(Some("Recargar (Ctrl+R)"));
+        reader.set_tooltip_text(Some(&tr("Reader mode (text only)")));
+        back.set_tooltip_text(Some(&tr("Back (Alt+←)")));
+        forward.set_tooltip_text(Some(&tr("Forward (Alt+→)")));
+        reload.set_tooltip_text(Some(&tr("Reload (Ctrl+R)")));
         let star = gtk::Button::from_icon_name("non-starred-symbolic");
-        star.set_tooltip_text(Some("Añadir o quitar marcador (Ctrl+D)"));
+        star.set_tooltip_text(Some(&tr("Add or remove bookmark (Ctrl+D)")));
         let logins = gtk::MenuButton::builder().icon_name("dialog-password-symbolic").visible(false).build();
-        logins.set_tooltip_text(Some("Rellenar una contraseña guardada"));
+        logins.set_tooltip_text(Some(&tr("Fill in a saved password")));
         back.set_sensitive(false);
         forward.set_sensitive(false);
         let url_entry = gtk::Entry::builder()
             .hexpand(true)
-            .placeholder_text("Buscar en la web o escribir una dirección")
+            .placeholder_text(tr("Search the web or type an address"))
             .build();
         for button in [&back, &forward, &reload, &star, &reader] {
             button.add_css_class("flat");
@@ -128,7 +129,7 @@ impl Tab {
         nav_row.append(&forward);
         nav_row.append(&reload);
         let zoom = gtk::Button::builder().css_classes(["flat"]).visible(false).build();
-        zoom.set_tooltip_text(Some("Restablecer el zoom (Ctrl+0)"));
+        zoom.set_tooltip_text(Some(&tr("Reset zoom (Ctrl+0)")));
         nav_row.append(&url_entry);
         nav_row.append(&zoom);
         nav_row.append(&logins);
@@ -149,7 +150,7 @@ impl Tab {
             inputs_box.append(row);
         }
         let note = gtk::Label::builder()
-            .label("ia local · hetairos · respuestas con fuentes")
+            .label(tr("local ai · hetairos · answers with sources"))
             .wrap(true)
             .margin_top(16)
             .css_classes(["cetro-note"])
@@ -179,7 +180,7 @@ impl Tab {
         body.set_vexpand(true);
         let placeholder = adw::StatusPage::builder()
             .icon_name("web-browser-symbolic")
-            .title("Nueva pestaña")
+            .title(tr("New tab"))
             .vexpand(true)
             .build();
         body.append(&placeholder);
@@ -274,12 +275,12 @@ impl Tab {
         self.progress.set_fraction(progress);
         self.progress.set_visible(loading && progress < 1.0);
         let (icon, tip) = if loading {
-            ("process-stop-symbolic", "Detener")
+            ("process-stop-symbolic", tr("Stop"))
         } else {
-            ("view-refresh-symbolic", "Recargar (Ctrl+R)")
+            ("view-refresh-symbolic", tr("Reload (Ctrl+R)"))
         };
         self.reload.set_icon_name(icon);
-        self.reload.set_tooltip_text(Some(tip));
+        self.reload.set_tooltip_text(Some(&tip));
     }
 
     pub fn is_live(&self) -> bool {
@@ -330,11 +331,8 @@ impl Tab {
         self.show_bookmarked(false);
         self.logins.set_visible(false);
         self.set_hero(snap.uri.is_none() && snap.session.is_none());
-        self.placeholder.set_title(if snap.title.is_empty() {
-            "Nueva pestaña"
-        } else {
-            &snap.title
-        });
+        let untitled = tr("New tab");
+        self.placeholder.set_title(if snap.title.is_empty() { &untitled } else { &snap.title });
         self.placeholder.set_description(snap.uri.as_deref());
         if let Some(u) = &snap.uri {
             self.set_address(u);

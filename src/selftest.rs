@@ -48,7 +48,7 @@ pub fn run(mgr: Rc<TabManager>) {
     glib::timeout_add_seconds_local(5, move || {
         let (n, rss) = webkit_usage();
         eprintln!(
-            "[monitor] t={:>4}s  pestañas={}  procesos WebKit={:<2}  RSS={:>7.1} MiB",
+            "[monitor] t={:>4}s  tabs={}  WebKit processes={:<2}  RSS={:>7.1} MiB",
             started.elapsed().as_secs(),
             mgr.tab_count(),
             n,

@@ -22,7 +22,7 @@ The bundle **does not update itself**. WebKit security updates arrive with the G
 ## Limitations
 
 No private mode, extensions, sync or video calls. The ad blocker does not support every filter, so some ads get through. The
-interface is in Spanish only. The common search uses public SearXNG instances, so it can be slow or fail. History and session files
+interface is available in English and Spanish. The common search uses public SearXNG instances, so it can be slow or fail. History and session files
 are not encrypted.
 
 ## Build

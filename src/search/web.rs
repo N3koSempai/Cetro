@@ -6,6 +6,7 @@
 //! (fallaron), se sigue hasta reunirlos o probar [`MAX_INSTANCES`]. Ante un CAPTCHA no se consulta ninguna otra hasta que la persona lo resuelva;
 //! si lo abandona, la búsqueda termina.
 
+use crate::i18n::{tr, trf, trn, user_language};
 use super::hidden::{HiddenSearch, Page};
 use super::SearchService;
 use crate::ai::Picture;
@@ -53,7 +54,7 @@ impl From<String> for Failure {
 pub async fn images(base: &str, query: &str, parent: Option<gtk::Window>) -> Vec<Picture> {
     glib::timeout_future(PAUSE).await;
     let hidden = HiddenSearch::new();
-    let target = format!("{}&language=es&categories=images", super::search_url(base, query));
+    let target = format!("{}&language={}&categories=images", super::search_url(base, query), user_language());
     let mut page = hidden.load(&target).await;
     if page.captcha {
         match hidden.solve(&target, parent.as_ref()).await {
@@ -184,13 +185,13 @@ fn log(base: &str, page: &Page, hits: usize) {
         return;
     }
     eprintln!(
-        "[web] {base} → {} resultados, {hits} pertinentes, {:.1} s (HTTP {})",
+        "[web] {base} → {} results, {hits} relevant, {:.1} s (HTTP {})",
         page.items.len(),
         page.elapsed.as_secs_f32(),
         page.status.map_or("?".into(), |s| s.to_string()),
     );
     if page.items.is_empty() {
-        eprintln!("[web]   motores con error: {} «{}» {}", page.engine_errors, page.title, page.excerpt);
+        eprintln!("[web]   engines with errors: {} “{}” {}", page.engine_errors, page.title, page.excerpt);
     }
 }
 
@@ -201,7 +202,7 @@ pub async fn search(
 ) -> Result<Found, Failure> {
     ready(service)
         .await
-        .map_err(|e| format!("No se pudo obtener la lista de instancias: {e}"))?;
+        .map_err(|e| trf("Could not get the list of instances: {error}", &[("error", &e)]))?;
 
     let hidden = HiddenSearch::new();
     let mut tried = Vec::new();
@@ -215,7 +216,7 @@ pub async fn search(
             glib::timeout_future(PAUSE).await;
         }
         tried.push(base.clone());
-        let target = format!("{}&language=es", super::search_url(&base, query));
+        let target = format!("{}&language={}", super::search_url(&base, query), user_language());
         let mut page = hidden.load(&target).await;
         if page.captcha {
             match hidden.solve(&target, parent.as_ref()).await {
@@ -224,7 +225,7 @@ pub async fn search(
                     service.penalize(&base);
                     if results.is_empty() {
                         return Err(Failure {
-                            message: "No se completó la verificación que pidió el buscador.".into(),
+                            message: tr("The verification the search engine asked for was not completed."),
                             abandoned: true,
                         });
                     }
@@ -257,15 +258,15 @@ pub async fn search(
         match next_step(tried.len(), results.len(), no_match, candidate.is_none()) {
             Next::Continue => next = candidate,
             Next::Stop => break,
-            Next::NoResults => return Err(String::from("No hay resultados sobre eso.").into()),
+            Next::NoResults => return Err(tr("There are no results about that.").into()),
         }
     }
 
     if results.is_empty() {
-        Err(format!(
-            "No se pudo completar la búsqueda: se probaron {} instancias y no se obtuvieron resultados. \
-             Vuelve a intentarlo más tarde.",
-            tried.len()
+        Err(trn(
+            "The search could not be completed: {n} instance was tried and gave no results. Try again later.",
+            "The search could not be completed: {n} instances were tried and gave no results. Try again later.",
+            tried.len(),
         )
         .into())
     } else {

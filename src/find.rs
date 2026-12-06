@@ -3,6 +3,7 @@
 //! WebKit reports how many matches there are but not which one is current, so the position is
 //! counted here. For that to be true, every new search starts at the top of the document.
 
+use crate::i18n::{tr, trf};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use std::cell::{Cell, RefCell};
@@ -17,9 +18,9 @@ const WORLD: &str = "cetro-find";
 
 fn count_text(current: u32, total: u32) -> String {
     match total {
-        0 => "Sin resultados".into(),
-        t if t > MAX_MATCHES => format!("Más de {MAX_MATCHES}"),
-        t => format!("{current} de {t}"),
+        0 => tr("No results"),
+        t if t > MAX_MATCHES => trf("More than {n}", &[("n", &MAX_MATCHES.to_string())]),
+        t => trf("{current} of {total}", &[("current", &current.to_string()), ("total", &t.to_string())]),
     }
 }
 
@@ -47,16 +48,16 @@ pub struct FindBar {
 
 impl FindBar {
     pub fn new() -> Rc<Self> {
-        let entry = gtk::SearchEntry::builder().placeholder_text("Buscar en la página").width_chars(28).build();
+        let entry = gtk::SearchEntry::builder().placeholder_text(tr("Find in page")).width_chars(28).build();
         let count = gtk::Label::builder().css_classes(["dim-label", "numeric"]).width_chars(14).build();
         let previous = gtk::Button::from_icon_name("go-up-symbolic");
-        previous.set_tooltip_text(Some("Anterior (Mayús+Intro)"));
+        previous.set_tooltip_text(Some(&tr("Previous (Shift+Enter)")));
         let next = gtk::Button::from_icon_name("go-down-symbolic");
-        next.set_tooltip_text(Some("Siguiente (Intro)"));
+        next.set_tooltip_text(Some(&tr("Next (Enter)")));
         let case = gtk::ToggleButton::with_label("Aa");
-        case.set_tooltip_text(Some("Distinguir mayúsculas"));
+        case.set_tooltip_text(Some(&tr("Match case")));
         let close = gtk::Button::from_icon_name("window-close-symbolic");
-        close.set_tooltip_text(Some("Cerrar (Esc)"));
+        close.set_tooltip_text(Some(&tr("Close (Esc)")));
 
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         row.set_halign(gtk::Align::End);
@@ -292,8 +293,8 @@ mod tests {
 
     #[test]
     fn count_is_described() {
-        assert_eq!(count_text(2, 5), "2 de 5");
-        assert_eq!(count_text(1, 0), "Sin resultados");
-        assert_eq!(count_text(1, u32::MAX), "Más de 1000");
+        assert_eq!(count_text(2, 5), "2 of 5");
+        assert_eq!(count_text(1, 0), "No results");
+        assert_eq!(count_text(1, u32::MAX), "More than 1000");
     }
 }

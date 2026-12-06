@@ -9,6 +9,7 @@ mod lists;
 mod scriptlets;
 pub mod ui;
 
+use crate::i18n::{tr, trf};
 use crate::tabs::TabId;
 use adblock::resources::Resource;
 use adblock::Engine;
@@ -430,7 +431,7 @@ impl Blocker {
             Fetched::NotModified => Meta { checked_at: now_secs(), ..known.unwrap_or_default() },
             Fetched::New { body, etag, last_modified } => {
                 if !lists::looks_like_list(&body) {
-                    return Err(fail("la respuesta no es una lista de filtros".into()));
+                    return Err(fail(tr("the response is not a filter list")));
                 }
                 let expires_secs = lists::expiry_secs(&body);
                 let includes = body.lines().any(|l| l.starts_with("!#include "));
@@ -518,7 +519,7 @@ impl Blocker {
         let started = Instant::now();
         let compiled = gio::spawn_blocking(move || compile::compile(&sources))
             .await
-            .map_err(|_| "la conversión de las listas falló".to_string())??;
+            .map_err(|_| tr("converting the lists failed"))??;
 
         let serial = manifest["serial"].as_u64().unwrap_or(0) + 1;
         let mut filters = Vec::new();
@@ -526,7 +527,7 @@ impl Blocker {
         for (i, group) in compiled.groups.iter().enumerate() {
             let id = format!("cetro-{serial}-{i}");
             let data = glib::Bytes::from(group.as_bytes());
-            let filter = self.store.save_future(&id, &data).await.map_err(|e| format!("WebKit no compiló los filtros: {e}"))?;
+            let filter = self.store.save_future(&id, &data).await.map_err(|e| trf("WebKit could not compile the filters: {error}", &[("error", &e.to_string())]))?;
             filters.push(filter);
             ids.push(id);
         }

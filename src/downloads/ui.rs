@@ -1,6 +1,7 @@
 //! Header button with overall progress and a popover listing the downloads.
 //! Names and addresses come from servers: they are only ever set as plain text.
 
+use crate::i18n::{tr, trf};
 use super::{integrity, policy, Downloads, Item, State};
 use gtk::prelude::*;
 use gtk::{gio, glib, pango};
@@ -33,9 +34,9 @@ pub fn button(downloads: Rc<Downloads>) -> gtk::MenuButton {
     content.append(&icon);
     content.append(&button_bar);
 
-    let title = gtk::Label::builder().label("Descargas").css_classes(["heading"]).hexpand(true).xalign(0.0).build();
-    let clear = gtk::Button::with_label("Limpiar lista");
-    clear.set_tooltip_text(Some("No borra los archivos"));
+    let title = gtk::Label::builder().label(&tr("Downloads")).css_classes(["heading"]).hexpand(true).xalign(0.0).build();
+    let clear = gtk::Button::with_label(&tr("Clear list"));
+    clear.set_tooltip_text(Some(&tr("Does not delete the files")));
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     head.append(&title);
     head.append(&clear);
@@ -49,7 +50,7 @@ pub fn button(downloads: Rc<Downloads>) -> gtk::MenuButton {
         .width_request(400)
         .build();
 
-    let ask = gtk::CheckButton::with_label("Preguntar siempre dónde guardar");
+    let ask = gtk::CheckButton::with_label(&tr("Always ask where to save"));
     ask.set_active(downloads.ask_where());
 
     let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
@@ -57,7 +58,7 @@ pub fn button(downloads: Rc<Downloads>) -> gtk::MenuButton {
     body.append(&scroll);
     body.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     body.append(&ask);
-    let origin = gtk::CheckButton::with_label("Anotar en cada archivo de dónde se descargó");
+    let origin = gtk::CheckButton::with_label(&tr("Record in each file where it was downloaded from"));
     origin.set_active(downloads.save_origin());
     let d = downloads.clone();
     origin.connect_toggled(move |c| d.set_save_origin(c.is_active()));
@@ -67,7 +68,7 @@ pub fn button(downloads: Rc<Downloads>) -> gtk::MenuButton {
     let button = gtk::MenuButton::builder()
         .child(&content)
         .popover(&popover)
-        .tooltip_text("Descargas (Ctrl+J)")
+        .tooltip_text(&tr("Downloads (Ctrl+J)"))
         .build();
 
     let d = downloads.clone();
@@ -117,13 +118,13 @@ fn action(row: &gtk::Box, text: &str, f: impl Fn(&gtk::Button) + 'static) {
 fn describe(item: &Item) -> String {
     let origin = policy::origin_label(&item.url);
     let status = match &item.state {
-        State::Running if item.path.is_none() => "Esperando confirmación".into(),
+        State::Running if item.path.is_none() => tr("Waiting for confirmation"),
         State::Running => policy::progress_text(item.received, item.total, item.base, item.elapsed),
-        State::Paused => format!("En pausa · {}", policy::progress_text(item.received, item.total, 0, 0.0)),
-        State::Done if item.path.as_ref().is_some_and(|p| !p.exists()) => "El archivo ya no está".into(),
+        State::Paused => format!("{} · {}", tr("Paused"), policy::progress_text(item.received, item.total, 0, 0.0)),
+        State::Done if item.path.as_ref().is_some_and(|p| !p.exists()) => tr("The file is no longer there"),
         State::Done => policy::format_size(item.received),
-        State::Cancelled => "Cancelada".into(),
-        State::Failed(e) => format!("Falló: {e}"),
+        State::Cancelled => tr("Cancelled"),
+        State::Failed(e) => trf("Failed: {error}", &[("error", e)]),
     };
     format!("{status} · {origin}")
 }
@@ -139,32 +140,32 @@ fn alert(parent: Option<gtk::Window>, message: &str, detail: &str) {
 
 /// Computes the file's SHA-256 on demand and compares it with the one the person pastes.
 fn verification(downloads: &Rc<Downloads>, id: u64) -> gtk::Expander {
-    let entry = gtk::Entry::builder().placeholder_text("Pega la huella SHA-256 publicada y pulsa Intro").build();
+    let entry = gtk::Entry::builder().placeholder_text(tr("Paste the published SHA-256 and press Enter")).build();
     let result = gtk::Label::builder().xalign(0.0).wrap(true).selectable(true).max_width_chars(48).build();
     result.set_wrap_mode(pango::WrapMode::WordChar);
     let content = gtk::Box::new(gtk::Orientation::Vertical, 4);
     content.append(&entry);
     content.append(&result);
-    let expander = gtk::Expander::builder().label("Verificar integridad").child(&content).build();
+    let expander = gtk::Expander::builder().label(tr("Verify integrity")).child(&content).build();
 
     let (d, out, input) = (downloads.clone(), result.clone(), entry.clone());
     let check: Rc<dyn Fn()> = Rc::new(move || {
         let (d, out, pasted) = (d.clone(), out.clone(), input.text().to_string());
         out.set_css_classes(&["caption"]);
-        out.set_label("Calculando…");
+        out.set_label(&tr("Calculating…"));
         glib::spawn_future_local(async move {
             let Some(actual) = d.sha256(id).await else {
-                out.set_label("No se pudo leer el archivo.");
+                out.set_label(&tr("Could not read the file."));
                 return;
             };
             if pasted.trim().is_empty() {
                 out.set_label(&format!("SHA-256: {actual}"));
             } else if integrity::parse_sha256(&pasted) == Some(actual.clone()) {
                 out.set_css_classes(&["success", "caption"]);
-                out.set_label("Coincide.");
+                out.set_label(&tr("It matches."));
             } else {
                 out.set_css_classes(&["error", "caption"]);
-                out.set_label(&format!("NO coincide. SHA-256 del archivo: {actual}"));
+                out.set_label(&trf("It does NOT match. SHA-256 of the file: {hash}", &[("hash", &actual)]));
             }
         });
     });
@@ -186,9 +187,9 @@ fn open(downloads: &Rc<Downloads>, item: &Item) {
         if risky {
             let confirm = gtk::AlertDialog::builder()
                 .modal(true)
-                .message(format!("¿Abrir «{name}»?"))
-                .detail("Puede ejecutar código en tu equipo. Ábrelo solo si confías en su origen.")
-                .buttons(["Cancelar", "Abrir"])
+                .message(trf("Open “{name}”?", &[("name", &name)]))
+                .detail(tr("It can run code on your computer. Open it only if you trust where it came from."))
+                .buttons([tr("Cancel"), tr("Open")])
                 .cancel_button(0)
                 .default_button(0)
                 .build();
@@ -198,7 +199,7 @@ fn open(downloads: &Rc<Downloads>, item: &Item) {
         }
         let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(path)));
         if let Err(e) = launcher.launch_future(parent.as_ref()).await {
-            alert(parent, "No se pudo abrir el archivo", e.message());
+            alert(parent, &tr("Could not open the file"), e.message());
         }
     });
 }
@@ -209,7 +210,7 @@ fn show_in_folder(downloads: &Rc<Downloads>, item: &Item) {
     glib::spawn_future_local(async move {
         let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(path)));
         if let Err(e) = launcher.open_containing_folder_future(parent.as_ref()).await {
-            alert(parent, "No se pudo abrir la carpeta", e.message());
+            alert(parent, &tr("Could not open the folder"), e.message());
         }
     });
 }
@@ -234,33 +235,33 @@ impl View {
                 self.live.borrow_mut().insert(id, Live { detail, bar });
                 if item.can_pause() {
                     let d1 = d.clone();
-                    action(&buttons, "Pausar", move |_| d1.pause(id));
+                    action(&buttons, &tr("Pause"), move |_| d1.pause(id));
                 }
-                action(&buttons, "Cancelar", move |_| d.cancel(id));
+                action(&buttons, &tr("Cancel"), move |_| d.cancel(id));
             }
             _ if item.can_resume() => {
                 let d1 = d.clone();
-                action(&buttons, "Continuar", move |_| d1.resume(id));
-                action(&buttons, "Cancelar", move |_| d.cancel(id));
+                action(&buttons, &tr("Resume"), move |_| d1.resume(id));
+                action(&buttons, &tr("Cancel"), move |_| d.cancel(id));
             }
             state => {
                 if *state == State::Done && item.path.as_ref().is_some_and(|p| p.exists()) {
                     let (d1, i) = (d.clone(), item.clone());
-                    action(&buttons, "Abrir", move |_| open(&d1, &i));
+                    action(&buttons, &tr("Open"), move |_| open(&d1, &i));
                     let (d1, i) = (d.clone(), item.clone());
-                    action(&buttons, "Mostrar en carpeta", move |_| show_in_folder(&d1, &i));
+                    action(&buttons, &tr("Show in folder"), move |_| show_in_folder(&d1, &i));
                     let d1 = d.clone();
                     verify = Some(verification(&d, id));
-                    action(&buttons, "A la papelera", move |_| {
+                    action(&buttons, &tr("Move to trash"), move |_| {
                         if let Err(e) = d1.trash(id) {
-                            alert(d1.parent(), "No se pudo mover a la papelera", &e);
+                            alert(d1.parent(), &tr("Could not move it to the trash"), &e);
                         }
                     });
                 } else if item.can_retry() {
                     let d1 = d.clone();
-                    action(&buttons, "Volver a descargar", move |_| d1.retry(id));
+                    action(&buttons, &tr("Download again"), move |_| d1.retry(id));
                 }
-                action(&buttons, "Quitar", move |_| d.remove(id));
+                action(&buttons, &tr("Remove"), move |_| d.remove(id));
             }
         }
         row.append(&buttons);
@@ -277,7 +278,7 @@ impl View {
         self.live.borrow_mut().clear();
         let items = self.downloads.items();
         if items.is_empty() {
-            self.list.append(&label("No hay descargas.", &["dim-label"]));
+            self.list.append(&label(&tr("No downloads."), &["dim-label"]));
         }
         for item in &items {
             self.list.append(&self.row(item));

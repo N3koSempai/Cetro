@@ -1,6 +1,7 @@
 //! Página de la respuesta. La salida del modelo y los datos de la web no son de confianza:
 //! todo se escapa y solo se genera el marcado de estas plantillas.
 
+use crate::i18n::tr;
 use super::{Action, HetairosError, Picture};
 use crate::search::web::Hit;
 use gtk::glib;
@@ -179,7 +180,7 @@ pub fn page(question: &str, body: &str, sources: &[Hit]) -> String {
         base = crate::theme::PAGE_CSS,
     );
     if !sources.is_empty() {
-        out.push_str("<h3>Fuentes</h3><ol class=sources>");
+        let _ = write!(out, "<h3>{}</h3><ol class=sources>", escape(&tr("Sources")));
         for hit in sources {
             let _ = write!(
                 out,
@@ -195,7 +196,7 @@ pub fn page(question: &str, body: &str, sources: &[Hit]) -> String {
     out
 }
 
-const INSTALL_URL: &str = "https://flathub.org/es/apps/io.github.N3kosempai.hetairos-ai";
+const INSTALL_URL: &str = "https://flathub.org/apps/io.github.N3kosempai.hetairos-ai";
 
 const ICON: &str = "<svg viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=1.8 \
 stroke-linecap=round aria-hidden=true><circle cx=12 cy=12 r=9.5 /><path d='M12 7.5v5.5M12 16.5v.01'/></svg>";
@@ -207,25 +208,25 @@ fn button(href: &str, label: &str, main: bool) -> String {
 
 /// Tarjeta para cuando no se puede usar Hetairos. `note` avisa de que una acción falló.
 pub fn problem(error: &HetairosError, note: Option<&str>) -> String {
-    let retry = |main| button(Action::Retry.uri(), "Reintentar", main);
+    let retry = |main| button(Action::Retry.uri(), &tr("Try again"), main);
     let (title, text, actions) = match error {
         HetairosError::NotFound => (
-            "No se encontró Hetairos AI",
-            "La búsqueda con IA lo necesita. Instálalo o, si ya lo tienes, ábrelo y vuelve a intentarlo.",
-            button(INSTALL_URL, "Instalar", true) + &retry(false),
+            tr("Hetairos AI was not found"),
+            tr("AI search needs it. Install it or, if you already have it, open it and try again."),
+            button(INSTALL_URL, &tr("Install"), true) + &retry(false),
         ),
         HetairosError::NoLicense => (
-            "Hetairos AI necesita una licencia",
-            "No tiene una licencia activa. Ábrelo para activarla y vuelve a intentarlo.",
-            button(Action::OpenHetairos.uri(), "Abrir Hetairos", true) + &retry(false),
+            tr("Hetairos AI needs a license"),
+            tr("It has no active license. Open it to activate one and try again."),
+            button(Action::OpenHetairos.uri(), &tr("Open Hetairos"), true) + &retry(false),
         ),
-        HetairosError::Other(message) => ("No se pudo usar Hetairos AI", message.as_str(), retry(true)),
+        HetairosError::Other(message) => (tr("Could not use Hetairos AI"), message.clone(), retry(true)),
     };
     let note = note.map_or(String::new(), |n| format!("<p class=note>{}</p>", escape(n)));
     format!(
         "<section class=card role=alert>{ICON}<h2>{}</h2><p>{}</p>{note}<div class=actions>{actions}</div></section>",
-        escape(title),
-        escape(text)
+        escape(&title),
+        escape(&text)
     )
 }
 

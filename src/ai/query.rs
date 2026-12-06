@@ -3,7 +3,6 @@
 
 use crate::search::web::fold;
 
-pub const PROMPT: &str = include_str!("prompt_consulta.txt");
 const MAX_QUERIES: usize = 2;
 const MAX_WORDS: usize = 16;
 const MAX_CHARS: usize = 150;

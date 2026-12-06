@@ -4,6 +4,7 @@
 //! usuario) y el User-Agent real de WebKit. No interactúa con la página: si hay un CAPTCHA, se
 //! muestra en una ventana para que lo resuelva la persona.
 
+use crate::i18n::trf;
 use gtk::glib;
 use gtk::prelude::*;
 use serde_json::Value;
@@ -128,7 +129,7 @@ impl HiddenSearch {
             .and_then(|u| u.host())
             .unwrap_or_default();
         let window = gtk::Window::builder()
-            .title(format!("Verificación de {host}"))
+            .title(trf("Verification for {host}", &[("host", &host)]))
             .default_width(720)
             .default_height(640)
             .modal(true)

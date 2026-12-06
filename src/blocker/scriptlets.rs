@@ -2,6 +2,7 @@
 //! video, for instance). They are published as ES modules: here they are joined into one script,
 //! run in a bare JavaScript context (no page, no network) and read back as `adblock` resources.
 
+use crate::i18n::{tr, trf};
 use super::compile::TRUSTED;
 use super::lists::{fetch, Fetched};
 use gtk::glib;
@@ -111,10 +112,10 @@ async fn download(entry: &str) -> Result<Vec<Module>, String> {
             continue;
         }
         if visited.len() >= MAX_MODULES {
-            return Err("demasiados módulos".into());
+            return Err(tr("too many modules"));
         }
         visited.push(url.clone());
-        let Fetched::New { body, .. } = fetch(&url, None).await? else { return Err(format!("sin contenido: {url}")) };
+        let Fetched::New { body, .. } = fetch(&url, None).await? else { return Err(trf("no content: {url}", &[("url", &url)])) };
         let module = parse(&body);
         let imported: Vec<String> = module
             .imports
@@ -133,9 +134,9 @@ fn resources(script: &str) -> Result<String, String> {
     let context = Context::new();
     let value = context.evaluate(script);
     if let Some(exception) = context.exception() {
-        return Err(format!("los scriptlets no se pudieron leer: {:?}", exception.message()));
+        return Err(trf("the scriptlets could not be read: {error}", &[("error", &format!("{:?}", exception.message()))]));
     }
-    let json = value.ok_or("sin resultado")?.to_str();
+    let json = value.ok_or(tr("no result"))?.to_str();
     let found: Vec<serde_json::Value> = serde_json::from_str(&json).map_err(|e| e.to_string())?;
     let resources: Vec<serde_json::Value> = found
         .iter()
@@ -154,7 +155,7 @@ fn resources(script: &str) -> Result<String, String> {
         })
         .collect();
     if resources.is_empty() {
-        return Err("no se encontraron scriptlets".into());
+        return Err(tr("no scriptlets found").into());
     }
     serde_json::to_string(&resources).map_err(|e| e.to_string())
 }

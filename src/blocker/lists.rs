@@ -1,6 +1,7 @@
 //! The filter list catalogue, its downloads and the preprocessor directives of the lists.
 //! Lists are downloaded on the person's computer and never bundled (docs/bloqueador.md §5).
 
+use crate::i18n::{n_, tr, trf};
 use gtk::glib;
 use serde_json::{json, Value};
 use soup::prelude::*;
@@ -31,7 +32,7 @@ pub struct List {
 }
 
 macro_rules! list {
-    ($id:literal, $title:literal, $url:literal, $default:expr, $trusted:literal) => {
+    ($id:literal, $title:expr, $url:literal, $default:expr, $trusted:literal) => {
         List { id: $id, title: $title, url: $url, default: $default, trusted: $trusted }
     };
 }
@@ -39,20 +40,20 @@ macro_rules! list {
 use Default_::{Language, Off, On};
 
 pub const CATALOGUE: &[List] = &[
-    list!("easylist", "EasyList (anuncios)", "https://easylist.to/easylist/easylist.txt", On, false),
-    list!("easyprivacy", "EasyPrivacy (rastreadores)", "https://easylist.to/easylist/easyprivacy.txt", On, false),
-    list!("ubo", "uBlock Origin: filtros", "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt", On, true),
-    list!("ubo-privacy", "uBlock Origin: privacidad", "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt", On, true),
-    list!("ubo-quick", "uBlock Origin: arreglos rápidos", "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt", On, true),
-    list!("ubo-unbreak", "uBlock Origin: reparar sitios", "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt", On, true),
-    list!("es", "Español", "https://easylist-downloads.adblockplus.org/easylistspanish.txt", Language("es"), false),
-    list!("de", "Alemán", "https://easylist.to/easylistgermany/easylistgermany.txt", Language("de"), false),
-    list!("fr", "Francés", "https://easylist-downloads.adblockplus.org/liste_fr.txt", Language("fr"), false),
-    list!("it", "Italiano", "https://easylist-downloads.adblockplus.org/easylistitaly.txt", Language("it"), false),
-    list!("pt", "Portugués", "https://easylist-downloads.adblockplus.org/easylistportuguese.txt", Language("pt"), false),
-    list!("nl", "Neerlandés", "https://easylist-downloads.adblockplus.org/easylistdutch.txt", Language("nl"), false),
-    list!("cookies", "Avisos de cookies", "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt", Off, false),
-    list!("annoyances", "Molestias (ventanas, boletines)", "https://secure.fanboy.co.nz/fanboy-annoyance.txt", Off, false),
+    list!("easylist", n_("EasyList (ads)"), "https://easylist.to/easylist/easylist.txt", On, false),
+    list!("easyprivacy", n_("EasyPrivacy (trackers)"), "https://easylist.to/easylist/easyprivacy.txt", On, false),
+    list!("ubo", n_("uBlock Origin: filters"), "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt", On, true),
+    list!("ubo-privacy", n_("uBlock Origin: privacy"), "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt", On, true),
+    list!("ubo-quick", n_("uBlock Origin: quick fixes"), "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt", On, true),
+    list!("ubo-unbreak", n_("uBlock Origin: unbreak"), "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt", On, true),
+    list!("es", n_("Spanish"), "https://easylist-downloads.adblockplus.org/easylistspanish.txt", Language("es"), false),
+    list!("de", n_("German"), "https://easylist.to/easylistgermany/easylistgermany.txt", Language("de"), false),
+    list!("fr", n_("French"), "https://easylist-downloads.adblockplus.org/liste_fr.txt", Language("fr"), false),
+    list!("it", n_("Italian"), "https://easylist-downloads.adblockplus.org/easylistitaly.txt", Language("it"), false),
+    list!("pt", n_("Portuguese"), "https://easylist-downloads.adblockplus.org/easylistportuguese.txt", Language("pt"), false),
+    list!("nl", n_("Dutch"), "https://easylist-downloads.adblockplus.org/easylistdutch.txt", Language("nl"), false),
+    list!("cookies", n_("Cookie notices"), "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt", Off, false),
+    list!("annoyances", n_("Annoyances (pop-ups, newsletters)"), "https://secure.fanboy.co.nz/fanboy-annoyance.txt", Off, false),
 ];
 
 impl List {
@@ -127,7 +128,7 @@ pub async fn fetch(url: &str, known: Option<&Meta>) -> Result<Fetched, String> {
     session.set_timeout(TIMEOUT_SECS);
     session.set_user_agent(concat!("CetroBrowser/", env!("CARGO_PKG_VERSION")));
     let message = soup::Message::new("GET", url).map_err(|e| e.to_string())?;
-    let request = message.request_headers().ok_or("sin cabeceras")?;
+    let request = message.request_headers().ok_or_else(|| tr("no headers"))?;
     if let Some(meta) = known {
         if !meta.etag.is_empty() {
             request.append("If-None-Match", &meta.etag);
@@ -143,10 +144,10 @@ pub async fn fetch(url: &str, known: Option<&Meta>) -> Result<Fetched, String> {
     match message.status() {
         soup::Status::NotModified => return Ok(Fetched::NotModified),
         soup::Status::Ok => {}
-        status => return Err(format!("respondió {status:?}")),
+        status => return Err(trf("answered {status}", &[("status", &format!("{status:?}"))])),
     }
     if body.len() > MAX_BYTES {
-        return Err("respuesta demasiado grande".into());
+        return Err(tr("response too large"));
     }
     let header = |name: &str| {
         message.response_headers().and_then(|h| h.one(name)).map(String::from).unwrap_or_default()
@@ -180,11 +181,11 @@ pub async fn fetch_includes(url: &str, body: String) -> Result<String, String> {
             Some(name) if !name.contains(':') && !name.contains("..") && !name.starts_with('/') => {
                 includes += 1;
                 if includes > MAX_INCLUDES {
-                    return Err("demasiados archivos incluidos".into());
+                    return Err(tr("too many included files"));
                 }
                 match fetch(&format!("{base}/{name}"), None).await? {
                     Fetched::New { body, .. } if looks_like_list(&body) || body.starts_with('!') => out.push_str(&body),
-                    _ => return Err(format!("no se pudo leer {name}")),
+                    _ => return Err(trf("could not read {name}", &[("name", name)])),
                 }
             }
             _ => out.push_str(line),

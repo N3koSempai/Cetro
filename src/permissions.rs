@@ -3,6 +3,7 @@
 //! The bar does not block the page and denies by default: leaving the page, closing the tab or
 //! dismissing the bar all say no. Only secure origins may ask.
 
+use crate::i18n::{n_, tr, trf};
 use gtk::glib;
 use gtk::prelude::*;
 use std::cell::RefCell;
@@ -33,13 +34,13 @@ pub enum Kind {
 }
 
 const KINDS: [(Kind, &str, &str); 7] = [
-    (Kind::Location, "location", "saber tu ubicación"),
-    (Kind::Notifications, "notifications", "enviarte notificaciones"),
-    (Kind::Camera, "camera", "usar la cámara"),
-    (Kind::Microphone, "microphone", "usar el micrófono"),
-    (Kind::Screen, "screen", "ver tu pantalla"),
-    (Kind::ProtectedMedia, "protected-media", "reproducir contenido protegido (DRM)"),
-    (Kind::StorageAccess, "storage-access", "usar tus cookies de otro sitio"),
+    (Kind::Location, "location", n_("know your location")),
+    (Kind::Notifications, "notifications", n_("send you notifications")),
+    (Kind::Camera, "camera", n_("use your camera")),
+    (Kind::Microphone, "microphone", n_("use your microphone")),
+    (Kind::Screen, "screen", n_("see your screen")),
+    (Kind::ProtectedMedia, "protected-media", n_("play protected content (DRM)")),
+    (Kind::StorageAccess, "storage-access", n_("use your cookies from another site")),
 ];
 
 impl Kind {
@@ -230,11 +231,11 @@ impl PermissionBar {
         root.set_visible(false);
         root.add_css_class("toolbar");
         let label = gtk::Label::builder().hexpand(true).xalign(0.0).wrap(true).build();
-        let block = gtk::Button::with_label("Bloquear");
-        let once = gtk::Button::with_label("Permitir esta vez");
-        let always = gtk::Button::with_label("Permitir siempre");
+        let block = gtk::Button::with_label(&tr("Block"));
+        let once = gtk::Button::with_label(&tr("Allow this time"));
+        let always = gtk::Button::with_label(&tr("Always allow"));
         let dismiss = gtk::Button::from_icon_name("window-close-symbolic");
-        dismiss.set_tooltip_text(Some("Ahora no"));
+        dismiss.set_tooltip_text(Some(&tr("Not now")));
         root.append(&label);
         for button in [&block, &once, &always, &dismiss] {
             root.append(button);
@@ -303,8 +304,13 @@ impl PermissionBar {
             self.root.set_visible(false);
             return;
         };
-        let what: Vec<&str> = pending.kinds.iter().map(|k| k.entry().2).collect();
-        self.label.set_text(&format!("{} quiere {}.", pending.origin, what.join(" y ")));
+        let actions = pending
+            .kinds
+            .iter()
+            .map(|k| tr(k.entry().2))
+            .reduce(|first, second| trf("{first} and {second}", &[("first", &first), ("second", &second)]))
+            .unwrap_or_default();
+        self.label.set_text(&trf("{site} wants to {actions}.", &[("site", &pending.origin), ("actions", &actions)]));
         self.always.set_visible(pending.kinds.iter().all(|k| k.can_be_remembered()));
         for button in [self.once.clone(), self.always.clone()] {
             button.set_sensitive(false);

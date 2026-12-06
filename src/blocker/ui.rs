@@ -1,5 +1,6 @@
 //! The shield button of the header bar and the blocker's settings window.
 
+use crate::i18n::{tr, trf, trn};
 use super::lists::CATALOGUE;
 use super::{site, Blocker, PAUSE_MINUTES};
 use crate::tabs::{Tab, TabManager};
@@ -15,15 +16,16 @@ const PAUSED_ICON: &str = "security-low-symbolic";
 fn status_text(blocker: &Blocker) -> String {
     let status = blocker.status();
     let mut text = if status.updated_at == 0 {
-        if status.updating { "Preparando las listas…" } else { "Aún no hay listas" }.to_string()
+        if status.updating { tr("Preparing the lists…") } else { tr("No lists yet") }
     } else {
         let when = glib::DateTime::from_unix_local(status.updated_at as i64)
-            .and_then(|d| d.format("%d/%m %H:%M"))
+            .and_then(|d| d.format("%x %H:%M"))
             .map(String::from)
             .unwrap_or_default();
-        let mut text = format!("{} reglas · {when}", status.rules);
+        let mut text = format!("{} · {when}", trn("{n} rule", "{n} rules", status.rules));
         if status.updating {
-            text.push_str(" · actualizando…");
+            text.push_str(" · ");
+            text.push_str(&tr("updating…"));
         }
         text
     };
@@ -45,12 +47,12 @@ fn current(manager: &TabManager) -> Option<(Rc<Tab>, webkit6::WebView, String)> 
 pub fn button(manager: Rc<TabManager>) -> gtk::MenuButton {
     let blocker = manager.blocker.clone();
     let site_check = gtk::CheckButton::new();
-    let tab_check = gtk::CheckButton::with_label("Pausar en esta pestaña");
-    let while_check = gtk::CheckButton::with_label(&format!("Pausar {PAUSE_MINUTES} minutos"));
-    let enabled_check = gtk::CheckButton::with_label("Bloqueador activado");
+    let tab_check = gtk::CheckButton::with_label(&tr("Pause on this tab"));
+    let while_check = gtk::CheckButton::with_label(&trn("Pause for {n} minute", "Pause for {n} minutes", PAUSE_MINUTES as usize));
+    let enabled_check = gtk::CheckButton::with_label(&tr("Blocker enabled"));
     let status = gtk::Label::builder().xalign(0.0).wrap(true).max_width_chars(34).build();
     status.add_css_class("dim-label");
-    let settings = gtk::Button::with_label("Ajustes del bloqueador…");
+    let settings = gtk::Button::with_label(&tr("Blocker settings…"));
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
     content.set_margin_top(8);
@@ -68,7 +70,7 @@ pub fn button(manager: Rc<TabManager>) -> gtk::MenuButton {
     popover.set_child(Some(&content));
 
     let button = gtk::MenuButton::builder().icon_name(ACTIVE_ICON).popover(&popover).build();
-    button.set_tooltip_text(Some("Bloqueador de anuncios"));
+    button.set_tooltip_text(Some(&tr("Ad blocker")));
 
     // Set while the checks are filled in, so that doing it is not taken as the person's choice.
     let filling = Rc::new(Cell::new(false));
@@ -82,8 +84,8 @@ pub fn button(manager: Rc<TabManager>) -> gtk::MenuButton {
             let page = current(&manager);
             let host = page.as_ref().and_then(|(_, _, url)| site(url));
             site_check.set_label(Some(&match &host {
-                Some(host) => format!("Pausar en {host}"),
-                None => "Pausar en este sitio".to_string(),
+                Some(host) => trf("Pause on {site}", &[("site", host)]),
+                None => tr("Pause on this site"),
             }));
             site_check.set_sensitive(host.is_some() && blocker.enabled());
             site_check.set_active(host.is_some_and(|h| blocker.site_paused(&h)));
@@ -166,7 +168,7 @@ pub fn button(manager: Rc<TabManager>) -> gtk::MenuButton {
 
 pub fn open_settings(blocker: &Rc<Blocker>, parent: Option<&gtk::Window>) {
     let window = gtk::Window::builder()
-        .title("Bloqueador")
+        .title(tr("Blocker"))
         .default_width(520)
         .default_height(640)
         .modal(true)
@@ -184,18 +186,18 @@ pub fn open_settings(blocker: &Rc<Blocker>, parent: Option<&gtk::Window>) {
         label
     };
 
-    content.append(&title("Listas"));
+    content.append(&title(&tr("Lists")));
     let checks: Vec<(&'static str, gtk::CheckButton)> = CATALOGUE
         .iter()
         .map(|list| {
-            let check = gtk::CheckButton::with_label(list.title);
+            let check = gtk::CheckButton::with_label(&tr(list.title));
             check.set_active(blocker.list_enabled(list.id));
             content.append(&check);
             (list.id, check)
         })
         .collect();
 
-    content.append(&title("Filtros propios (sintaxis de uBlock Origin, uno por línea)"));
+    content.append(&title(&tr("Custom filters (uBlock Origin syntax, one per line)")));
     let custom = gtk::TextView::builder().monospace(true).top_margin(8).left_margin(8).build();
     custom.buffer().set_text(&blocker.custom_filters());
     let scroll = gtk::ScrolledWindow::builder().child(&custom).min_content_height(120).vexpand(true).build();
@@ -206,8 +208,8 @@ pub fn open_settings(blocker: &Rc<Blocker>, parent: Option<&gtk::Window>) {
     status.set_text(&status_text(blocker));
     content.append(&status);
 
-    let update = gtk::Button::with_label("Actualizar ahora");
-    let apply = gtk::Button::with_label("Guardar y aplicar");
+    let update = gtk::Button::with_label(&tr("Update now"));
+    let apply = gtk::Button::with_label(&tr("Save and apply"));
     apply.add_css_class("suggested-action");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);

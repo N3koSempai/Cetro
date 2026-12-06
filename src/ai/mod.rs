@@ -5,10 +5,12 @@ mod hetairos;
 mod images;
 mod pages;
 mod pairing;
+mod prompts;
 mod query;
 mod render;
 mod tidy;
 
+use crate::i18n::{tr, trf, trn};
 use crate::search::web::{self, Found, Hit};
 pub use hetairos::Error as HetairosError;
 pub use images::Picture;
@@ -42,18 +44,17 @@ impl Action {
 /// Abre la ventana de Hetairos. Si no se puede, devuelve la página que lo explica.
 pub async fn open_hetairos(question: &str) -> Option<String> {
     let error = hetairos::show_window().await.err()?;
-    log(&format!("no se pudo abrir Hetairos: {error:?}"));
+    log(&format!("cannot open Hetairos: {error:?}"));
     // Se conserva la tarjeta de licencia, con el aviso, para poder reintentar.
     let note = match &error {
-        HetairosError::NotFound => "No se pudo abrir: no se encontró Hetairos AI.".to_string(),
-        HetairosError::NoLicense => "No se pudo abrir Hetairos AI.".to_string(),
-        HetairosError::Other(message) => format!("No se pudo abrir: {message}"),
+        HetairosError::NotFound => tr("Could not open it: Hetairos AI was not found."),
+        HetairosError::NoLicense => tr("Could not open Hetairos AI."),
+        HetairosError::Other(message) => trf("Could not open it: {error}", &[("error", message)]),
     };
     let body = render::problem(&HetairosError::NoLicense, Some(&note));
     Some(render::page(question, &body, &[]))
 }
 
-const SYSTEM_PROMPT: &str = include_str!("prompt_resumen.txt");
 const MAX_SOURCES: usize = 8;
 const MAX_SNIPPET_CHARS: usize = 600;
 /// Holgado: si Hetairos llega al límite, descarta la respuesta entera.
@@ -66,13 +67,15 @@ const QUERY_MAX_TOKENS: u32 = 256;
 fn user_prompt(question: &str, sources: &[Hit], pages: &[Option<String>]) -> String {
     // Web text cannot close its own block.
     let data = |text: &str| text.replace('<', "‹");
-    let mut out = format!("Pregunta: {question}\n\n");
+    let words = prompts::current();
+    let mut out = format!("{}: {question}\n\n", words.question);
     for (i, hit) in sources.iter().enumerate() {
         let snippet: String = hit.snippet.chars().take(MAX_SNIPPET_CHARS).collect();
         let text = pages.get(i).and_then(Option::as_deref).unwrap_or(&snippet);
-        out.push_str(&format!("<fuente n=\"{}\">\n{}\n{}\n</fuente>\n\n", i + 1, data(&hit.title), data(text)));
+        let (tag, number) = (words.source, i + 1);
+        out.push_str(&format!("<{tag} n=\"{number}\">\n{}\n{}\n</{tag}>\n\n", data(&hit.title), data(text)));
     }
-    out.push_str(&format!("Pregunta: {question}"));
+    out.push_str(&format!("{}: {question}", words.question));
     out
 }
 
@@ -106,31 +109,31 @@ pub async fn answer(
     show: impl Fn(&str) -> bool,
 ) {
     let present = |body: &str, sources: &[Hit]| show(&render::page(&question, body, sources));
-    if !present(&render::progress("Preparando la búsqueda…"), &[]) {
+    if !present(&render::progress(&tr("Preparing the search…")), &[]) {
         return;
     }
     let turn = hetairos::turn().await;
     if hetairos::is_unpaired()
-        && !present(&render::progress("Si Hetairos pide permiso, responde en su diálogo…"), &[])
+        && !present(&render::progress(&tr("If Hetairos asks for permission, answer in its dialog…")), &[])
     {
         return;
     }
     if hetairos::is_busy().await
-        && !present(&render::progress("Preparando la búsqueda: esperando a que Hetairos quede libre…"), &[])
+        && !present(&render::progress(&tr("Preparing the search: waiting for Hetairos to be free…")), &[])
     {
         return;
     }
     let started = Instant::now();
     let reply = hetairos::complete(
         &turn,
-        query::PROMPT,
-        &format!("Pregunta: {question}"),
+        prompts::current().query,
+        &format!("{}: {question}", prompts::current().question),
         QUERY_MAX_TOKENS,
     )
     .await;
     drop(turn);
     let plan_secs = started.elapsed().as_secs_f32();
-    log(&format!("consulta en {plan_secs:.1} s: respuesta del modelo {reply:?}"));
+    log(&format!("query in {plan_secs:.1} s: model reply {reply:?}"));
     // Sin IA no hay búsqueda con IA: se informa y no se sigue.
     let reply = match reply {
         Ok(reply) => reply,
@@ -144,8 +147,8 @@ pub async fn answer(
     if queries.is_empty() {
         queries.push(question.clone());
     }
-    let label = if queries.len() == 1 { "Búsqueda" } else { "Búsquedas" };
-    let listed: Vec<String> = queries.iter().map(|q| format!("«{q}»")).collect();
+    let label = trn("Search", "Searches", queries.len());
+    let listed: Vec<String> = queries.iter().map(|q| trf("“{query}”", &[("query", q)])).collect();
     let searched = format!("{label}: {}", listed.join(" · "));
 
     // One after another, with a pause: the instances are volunteer servers.
@@ -156,9 +159,12 @@ pub async fn answer(
     let mut failure = None;
     for (i, search_query) in queries.iter().enumerate() {
         let step = if queries.len() == 1 {
-            "Buscando en internet…".to_string()
+            tr("Searching the web…")
         } else {
-            format!("Buscando en internet ({} de {})…", i + 1, queries.len())
+            trf(
+                "Searching the web ({current} of {total})…",
+                &[("current", &(i + 1).to_string()), ("total", &queries.len().to_string())],
+            )
         };
         if !present(&(render::meta(&searched) + &render::progress(&step)), &[]) {
             return;
@@ -191,12 +197,12 @@ pub async fn answer(
     let sources = merge(lists, MAX_SOURCES);
     found.hits = sources.clone();
     let search_secs = started.elapsed().as_secs_f32();
-    log(&format!("búsqueda: {} fuentes en {search_secs:.1} s", sources.len()));
+    log(&format!("search: {} sources in {search_secs:.1} s", sources.len()));
 
     // La imagen se busca mientras se leen las páginas y el modelo escribe.
     let picture = glib::spawn_future_local(images::find(picture_query, found, parent));
     let progress = |message: &str| render::meta(&searched) + &render::progress(message);
-    if !present(&progress("Leyendo las fuentes…"), &[]) {
+    if !present(&progress(&tr("Reading the sources…")), &[]) {
         return;
     }
     let started = Instant::now();
@@ -205,29 +211,30 @@ pub async fn answer(
     let pages = pages::read(&sources, &pages::terms(&looked_for)).await;
     let read = pages.iter().flatten().count();
     let read_secs = started.elapsed().as_secs_f32();
-    log(&format!("lectura: {read} páginas en {read_secs:.1} s"));
-    if !present(&progress("Esperando turno para usar el modelo…"), &[]) {
+    log(&format!("reading: {read} pages in {read_secs:.1} s"));
+    if !present(&progress(&tr("Waiting for a turn to use the model…")), &[]) {
         return;
     }
     let turn = hetairos::turn().await;
     let waiting = if hetairos::is_busy().await {
-        "Hetairos está ocupado. La respuesta se generará cuando termine…"
+        tr("Hetairos is busy. The answer will be generated when it finishes…")
     } else {
-        "Hetairos está generando la respuesta. Puede tardar varios minutos…"
+        tr("Hetairos is generating the answer. It may take several minutes…")
     };
-    if !present(&progress(waiting), &[]) {
+    if !present(&progress(&waiting), &[]) {
         return;
     }
 
     let prompt = user_prompt(&question, &sources, &pages);
-    log(&format!("entrada: {} caracteres\n{prompt}", SYSTEM_PROMPT.len() + prompt.len()));
+    let system = prompts::current().answer;
+    log(&format!("input: {} characters\n{prompt}", system.len() + prompt.len()));
     let started = Instant::now();
-    let result = hetairos::complete(&turn, SYSTEM_PROMPT, &prompt, MAX_TOKENS).await;
+    let result = hetairos::complete(&turn, system, &prompt, MAX_TOKENS).await;
     drop(turn);
     let model_secs = started.elapsed().as_secs_f32();
 
     let result = result.map(|text| {
-        log(&format!("modelo: {} caracteres en {model_secs:.1} s\n{text}", text.len()));
+        log(&format!("model: {} characters in {model_secs:.1} s\n{text}", text.len()));
         tidy::tidy(&text)
     });
 
@@ -235,11 +242,11 @@ pub async fn answer(
     if let Ok(text) = &result {
         let draft = render::meta(&searched)
             + &render::markdown(text, &sources)
-            + &render::progress("Buscando una imagen…");
+            + &render::progress(&tr("Looking for a picture…"));
         present(&draft, &sources);
     }
     let picture = picture.await.ok().flatten();
-    log(&format!("imagen: {picture:?}"));
+    log(&format!("picture: {picture:?}"));
 
     // The sources only appear under an answer.
     let shown: &[Hit] = if result.is_ok() { &sources } else { &[] };
@@ -247,17 +254,24 @@ pub async fn answer(
         Ok(text) => {
             render::meta(&searched)
                 + &render::with_picture(&render::markdown(&text, &sources), picture.as_ref())
-                + &render::meta(&format!(
-                    "Preparar: {plan_secs:.0} s · Buscar: {search_secs:.0} s · Leer: {read_secs:.0} s · Responder: {model_secs:.0} s · \
-                     Páginas leídas: {read} (del resto, solo el extracto). La IA puede equivocarse: comprueba las fuentes."
+                + &render::meta(&trf(
+                    "Prepare: {plan} s · Search: {search} s · Read: {reading} s · Answer: {answer} s · \
+                     Pages read: {pages} (only the snippet of the rest). AI can make mistakes: check the sources.",
+                    &[
+                        ("plan", &format!("{plan_secs:.0}")),
+                        ("search", &format!("{search_secs:.0}")),
+                        ("reading", &format!("{read_secs:.0}")),
+                        ("answer", &format!("{model_secs:.0}")),
+                        ("pages", &read.to_string()),
+                    ],
                 ))
         }
         Err(e) => {
-            log(&format!("error a los {model_secs:.1} s: {e:?}"));
+            log(&format!("error after {model_secs:.1} s: {e:?}"));
             render::meta(&searched) + &render::problem(&e, None)
         }
     };
-    log(&format!("página final entregada: {}", present(&body, shown)));
+    log(&format!("final page delivered: {}", present(&body, shown)));
 }
 
 #[cfg(test)]

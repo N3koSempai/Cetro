@@ -1,6 +1,7 @@
 //! Resumable engine on the system libcurl: one thread per transfer, `Range` + `If-Range` with a
 //! strong ETag. It never follows redirects: the caller does, so each hop gets its own cookies.
 
+use crate::i18n::{tr, trf};
 use curl::easy::{Easy2, Handler, List, WriteError};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
@@ -107,25 +108,25 @@ fn judge(job: &Job, offset: u64, status: u32, headers: &HashMap<String, String>)
     let length = header("content-length").and_then(|v| v.parse::<u64>().ok());
     match status {
         300..=399 if !job.probe => Reply::Redirect,
-        _ if encoded => Reply::Reject("el servidor comprimió la respuesta".into()),
+        _ if encoded => Reply::Reject(tr("the server compressed the response")),
         206 if offset > 0 => match header("content-range").and_then(content_range) {
             Some((start, total)) if start == offset && total == job.total && etag.is_none_or(|e| e.trim() == job.etag) => {
                 Reply::Append
             }
-            _ => Reply::Reject("el servidor devolvió un fragmento que no corresponde".into()),
+            _ => Reply::Reject(tr("the server returned a fragment that does not match")),
         },
         200 => {
             let same = etag.map(str::trim) == Some(job.etag.as_str()) && length == Some(job.total);
             if offset == 0 && same {
                 Reply::Append
             } else if job.probe {
-                Reply::Reject("la respuesta no es la misma".into())
+                Reply::Reject(tr("the response is not the same"))
             } else {
                 Reply::Restart
             }
         }
         416 if offset == job.total => Reply::Complete,
-        _ => Reply::Reject(format!("el servidor respondió {status}")),
+        _ => Reply::Reject(trf("the server answered {status}", &[("status", &status.to_string())])),
     }
 }
 
@@ -169,7 +170,7 @@ impl Transfer {
                 }
                 Err(e) => {
                     self.io_error = Some(e.to_string());
-                    reply = Reply::Reject("no se pudo escribir el archivo".into());
+                    reply = Reply::Reject(tr("could not write the file"));
                 }
             }
         }
@@ -240,7 +241,7 @@ fn configure(easy: &mut Easy2<Transfer>, offset: u64) -> Result<(), curl::Error>
 
 fn run(job: Job, progress: Arc<Progress>) -> Outcome {
     if !job.url.starts_with("http://") && !job.url.starts_with("https://") {
-        return Outcome::Failed("dirección no admitida".into());
+        return Outcome::Failed(tr("unsupported address"));
     }
     let offset = if job.probe { 0 } else { std::fs::metadata(&job.partial).map_or(0, |m| m.len()) };
     progress.base.store(offset, Ordering::Relaxed);
@@ -272,12 +273,12 @@ fn run(job: Job, progress: Arc<Progress>) -> Outcome {
         return Outcome::Stopped;
     }
     if let Some(e) = &transfer.io_error {
-        return Outcome::Failed(format!("no se pudo escribir: {e}"));
+        return Outcome::Failed(trf("could not write: {error}", &[("error", &e.to_string())]));
     }
     match &transfer.reply {
         Some(Reply::Reject(reason)) => return Outcome::Failed(reason.clone()),
         Some(Reply::Redirect) => {
-            return redirect.map_or_else(|| Outcome::Failed("redirección sin destino".into()), Outcome::Redirect)
+            return redirect.map_or_else(|| Outcome::Failed(tr("redirect without a destination")), Outcome::Redirect)
         }
         Some(Reply::Complete) => return Outcome::Complete,
         _ => {}
@@ -287,8 +288,8 @@ fn run(job: Job, progress: Arc<Progress>) -> Outcome {
     // Dropping the file closes it before the owner renames it.
     transfer.file = None;
     match result {
-        _ if total > 0 && size < total => Outcome::Failed("La conexión se cortó antes de terminar".into()),
-        _ if total > 0 && size > total => Outcome::Failed("el servidor envió más datos de los anunciados".into()),
+        _ if total > 0 && size < total => Outcome::Failed(tr("The connection dropped before finishing")),
+        _ if total > 0 && size > total => Outcome::Failed(tr("the server sent more data than announced")),
         Err(e) => Outcome::Failed(e.description().to_string()),
         Ok(()) => Outcome::Complete,
     }

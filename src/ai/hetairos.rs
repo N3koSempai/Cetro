@@ -2,6 +2,7 @@
 //!
 //! Hay un solo modelo: las llamadas de Cetro van de una en una.
 
+use crate::i18n::{tr, trf};
 use super::pairing;
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -55,7 +56,7 @@ async fn call(
         INTERFACE,
         method,
         parameters,
-        Some(glib::VariantTy::new(reply).expect("firma D-Bus válida")),
+        Some(glib::VariantTy::new(reply).expect("valid D-Bus signature")),
         gio::DBusCallFlags::NONE,
         timeout_ms,
     )
@@ -84,7 +85,7 @@ fn classify(mut error: glib::Error) -> Error {
         return Error::NotFound;
     }
     if error.matches(gio::DBusError::UnknownMethod) {
-        return Error::Other("Esta versión de Hetairos no admite el permiso por app. Actualízala.".into());
+        return Error::Other(tr("This version of Hetairos does not support per-app permission. Update it."));
     }
     if error.matches(gio::DBusError::AccessDenied) {
         // Hetairos distingue los motivos por el comienzo del mensaje.
@@ -93,12 +94,12 @@ fn classify(mut error: glib::Error) -> Error {
         }
         if error.message().contains("pairing_denied") {
             return Error::Other(
-                "No se permitió el acceso a Hetairos. Espera un minuto antes de volver a pedirlo.".into(),
+                tr("Access to Hetairos was not allowed. Wait a minute before asking again."),
             );
         }
     }
     if error.matches(gio::DBusError::NoReply) || error.matches(gio::IOErrorEnum::TimedOut) {
-        return Error::Other("Hetairos no respondió a tiempo o se cerró.".into());
+        return Error::Other(tr("Hetairos did not answer in time or was closed."));
     }
     gio::DBusError::strip_remote_error(&mut error);
     Error::Other(error.message().to_string())
@@ -110,7 +111,7 @@ fn needs_pairing(error: &glib::Error) -> bool {
 }
 
 fn unexpected_reply() -> Error {
-    Error::Other("Hetairos devolvió una respuesta inesperada.".into())
+    Error::Other(tr("Hetairos returned an unexpected reply."))
 }
 
 /// Pide permiso al usuario (diálogo de Hetairos) y guarda el token.
@@ -121,7 +122,7 @@ async fn request_access() -> Result<String, Error> {
         .map_err(classify)?;
     let (token,) = reply.get::<(String,)>().ok_or_else(unexpected_reply)?;
     pairing::save(&token)
-        .map_err(|e| Error::Other(format!("No se pudo guardar el permiso de Hetairos: {e}")))?;
+        .map_err(|e| Error::Other(trf("Could not save the Hetairos permission: {error}", &[("error", &e.to_string())])))?;
     Ok(token)
 }
 

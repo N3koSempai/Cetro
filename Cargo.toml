@@ -1,6 +1,6 @@
 [package]
 name = "cetro-browser"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 
 [dependencies]
@@ -12,6 +12,8 @@ soup = { package = "soup3", version = "0.9" }
 # the engine can be built off the main thread.
 adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "content-blocking"] }
 serde_json = "1"
+# Translations, on the gettext of glibc (docs/i18n.md)
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
 # Resumable downloads, on the libcurl of the GNOME runtime (docs/descargas.md)
 curl = { version = "0.4", default-features = false }
 # History and bookmarks, on the SQLite of the GNOME runtime

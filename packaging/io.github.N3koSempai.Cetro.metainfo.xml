@@ -23,6 +23,10 @@
       <li xml:lang="es">Modo lectura de solo texto, sin imágenes, scripts ni elementos de la página</li>
       <li>Downloads with pause and resume, history, bookmarks, saved logins and session restore</li>
       <li xml:lang="es">Descargas con pausa y reanudación, historial, marcadores, contraseñas y restauración de sesión</li>
+      <li>Built-in ad and tracker blocker that you can pause</li>
+      <li xml:lang="es">Bloqueador de anuncios y rastreadores integrado, que se puede pausar</li>
+      <li>Available in English and Spanish</li>
+      <li xml:lang="es">Disponible en inglés y español</li>
       <li>Tabs that sleep when idle to save memory</li>
       <li xml:lang="es">Pestañas que se duermen al estar inactivas para ahorrar memoria</li>
     </ul>
@@ -38,6 +42,12 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2026-12-05" type="development">
+      <description>
+        <p>Alpha: Cetro now speaks English and Spanish, blocks ads and trackers, and gives better AI answers.</p>
+        <p xml:lang="es">Alfa: Cetro ahora habla inglés y español, bloquea anuncios y rastreadores y responde mejor con la IA.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-05" type="development">
       <description>
         <p>Alpha: new dark look and icon, downloads, history, bookmarks, saved logins, session restore, find and zoom.</p>

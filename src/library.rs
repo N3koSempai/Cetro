@@ -1,5 +1,6 @@
 //! The window where saved data is looked through and deleted. Each kind of data is a section.
 
+use crate::i18n::{tr, trf};
 use gtk::prelude::*;
 use gtk::{glib, pango};
 use std::rc::Rc;
@@ -17,14 +18,14 @@ pub type Show = Box<dyn FnOnce(Vec<Item>)>;
 
 pub struct Section {
     pub name: &'static str,
-    pub title: &'static str,
+    pub title: String,
     /// Items matching the search text.
     pub load: Box<dyn Fn(&str, Show)>,
     pub remove: Box<dyn Fn(&str)>,
     /// Clicking an item.
     pub activate: Box<dyn Fn(&str)>,
     /// Label and action of "delete everything".
-    pub clear: Option<(&'static str, Box<dyn Fn()>)>,
+    pub clear: Option<(String, Box<dyn Fn()>)>,
 }
 
 fn label(text: &str, dim: bool) -> gtk::Label {
@@ -56,7 +57,7 @@ fn refresh(section: &Rc<Section>, list: &gtk::ListBox, search: &gtk::SearchEntry
                 text.append(&label(&item.detail, true));
                 let delete = gtk::Button::from_icon_name("user-trash-symbolic");
                 delete.add_css_class("flat");
-                delete.set_tooltip_text(Some("Borrar"));
+                delete.set_tooltip_text(Some(&tr("Delete")));
                 line.append(&text);
                 line.append(&delete);
                 let row = gtk::ListBoxRow::builder().child(&line).build();
@@ -77,7 +78,7 @@ fn refresh(section: &Rc<Section>, list: &gtk::ListBox, search: &gtk::SearchEntry
 
 fn page(window: &gtk::Window, section: Rc<Section>) -> gtk::Box {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    let search = gtk::SearchEntry::builder().placeholder_text("Buscar…").build();
+    let search = gtk::SearchEntry::builder().placeholder_text(tr("Search…")).build();
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     let scroll = gtk::ScrolledWindow::builder().child(&list).vexpand(true).build();
     root.append(&search);
@@ -101,18 +102,18 @@ fn page(window: &gtk::Window, section: Rc<Section>) -> gtk::Box {
         });
     }
     if let Some((text, _)) = &section.clear {
-        let button = gtk::Button::builder().label(*text).halign(gtk::Align::End).build();
+        let button = gtk::Button::builder().label(text).halign(gtk::Align::End).build();
         button.add_css_class("destructive-action");
         root.append(&button);
         let (section, window, list, search) = (section.clone(), window.downgrade(), list.clone(), search.clone());
-        let text = *text;
+        let text = text.clone();
         button.connect_clicked(move |_| {
             let Some(window) = window.upgrade() else { return };
             let dialog = gtk::AlertDialog::builder()
                 .modal(true)
-                .message(format!("¿{text}?"))
-                .detail("No se puede deshacer.")
-                .buttons(["Cancelar", "Borrar"])
+                .message(trf("{action}?", &[("action", &text)]))
+                .detail(tr("This cannot be undone."))
+                .buttons([tr("Cancel"), tr("Delete")])
                 .cancel_button(0)
                 .default_button(0)
                 .build();
@@ -133,12 +134,12 @@ fn page(window: &gtk::Window, section: Rc<Section>) -> gtk::Box {
 
 /// Opens the window on the section called `shown`.
 pub fn open(parent: Option<&gtk::Window>, sections: Vec<Section>, shown: &str) {
-    let window = gtk::Window::builder().title("Biblioteca").default_width(640).default_height(560).build();
+    let window = gtk::Window::builder().title(tr("Library")).default_width(640).default_height(560).build();
     window.set_transient_for(parent);
     let stack = gtk::Stack::new();
     for section in sections {
-        let (name, title) = (section.name, section.title);
-        stack.add_titled(&page(&window, Rc::new(section)), Some(name), title);
+        let (name, title) = (section.name, section.title.clone());
+        stack.add_titled(&page(&window, Rc::new(section)), Some(name), &title);
     }
     stack.set_visible_child_name(shown);
     let header = gtk::HeaderBar::new();

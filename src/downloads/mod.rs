@@ -9,6 +9,7 @@ pub mod integrity;
 pub mod policy;
 pub mod ui;
 
+use crate::i18n::{tr, trf};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use serde_json::{json, Value};
@@ -372,15 +373,15 @@ impl Downloads {
 
         let mut reasons = Vec::new();
         if policy::is_executable_name(&name) || policy::is_executable_type(&mime) {
-            reasons.push("Este tipo de archivo puede ejecutar código en tu equipo.");
+            reasons.push(tr("This kind of file can run code on your computer."));
         }
         if policy::is_insecure(&url) {
-            reasons.push("Se envía sin cifrar: alguien en la red podría haberlo cambiado.");
+            reasons.push(tr("It is sent unencrypted: someone on the network could have changed it."));
         }
         let origin = policy::origin_label(&url);
         let now_ms = (glib::monotonic_time() / 1000) as u64;
         if self.burst.borrow_mut().register(&origin, now_ms) {
-            reasons.push("Este sitio está iniciando muchas descargas seguidas.");
+            reasons.push(tr("This site is starting many downloads in a row."));
         }
 
         let mut choose = self.ask_where.get();
@@ -388,9 +389,9 @@ impl Downloads {
             log(&format!("{id} needs confirmation: {name}"));
             let dialog = gtk::AlertDialog::builder()
                 .modal(true)
-                .message(format!("¿Descargar «{name}»?"))
-                .detail(format!("De: {origin}\n\n{}", reasons.join("\n")))
-                .buttons(["Cancelar", "Guardar como…", "Guardar"])
+                .message(trf("Download “{name}”?", &[("name", &name)]))
+                .detail(format!("{}\n\n{}", trf("From: {origin}", &[("origin", &origin)]), reasons.join("\n")))
+                .buttons([tr("Cancel"), tr("Save as…"), tr("Save")])
                 .cancel_button(0)
                 .default_button(0)
                 .build();
@@ -404,7 +405,7 @@ impl Downloads {
         let dir = download_dir();
         let path = if choose {
             let dialog = gtk::FileDialog::builder()
-                .title("Guardar como")
+                .title(tr("Save as"))
                 .initial_name(name.as_str())
                 .initial_folder(&gio::File::for_path(&dir))
                 .build();
@@ -604,7 +605,7 @@ impl Downloads {
                         r.url.starts_with("https://") && !next.starts_with("https://")
                     });
                     if hops > MAX_REDIRECTS || downgrade {
-                        return self.end(id, State::Failed("redirección no permitida".into()));
+                        return self.end(id, State::Failed(tr("redirect not allowed")));
                     }
                     let Some(job) = self.job(id, &next, false).await else { return };
                     if let Some(e) = self.entries.borrow_mut().iter_mut().find(|e| e.item.id == id) {
@@ -651,7 +652,7 @@ impl Downloads {
             None => path,
         };
         if let Err(e) = std::fs::rename(&partial, &target) {
-            return self.end(id, State::Failed(format!("no se pudo guardar: {e}")));
+            return self.end(id, State::Failed(trf("could not save: {error}", &[("error", &e.to_string())])));
         }
         if let Some(e) = self.entries.borrow_mut().iter_mut().find(|e| e.item.id == id) {
             if let Some((progress, _)) = e.transfer.take() {
@@ -675,7 +676,7 @@ impl Downloads {
         log(&format!("{id} {:?} {} bytes", item.state, item.received));
         let Some(path) = item.path.clone() else { return };
         if sniff(&path).is_some_and(|m| policy::is_disguised(&item.name, &m)) {
-            self.warn(id, "El contenido es un programa, aunque el nombre no lo indica.");
+            self.warn(id, &tr("The content is a program, although the name does not say so."));
         }
         if self.save_origin.get() {
             if let Some(origin) = integrity::public_url(&item.url) {
@@ -697,7 +698,7 @@ impl Downloads {
                 if actual == expected {
                     log(&format!("{id} digest matches the server's"));
                 } else {
-                    manager.warn(id, "El archivo no coincide con la huella que declaró el servidor.");
+                    manager.warn(id, &tr("The file does not match the digest the server declared."));
                     manager.save();
                 }
             });
@@ -738,7 +739,7 @@ impl Downloads {
                 encoding = d.response().and_then(|r| r.http_headers()).and_then(|h| h.one("Content-Encoding"));
             }
             if e.item.state == State::Running && policy::is_truncated(e.item.received, e.item.total, encoding.as_deref()) {
-                e.item.state = State::Failed("La conexión se cortó antes de terminar".into());
+                e.item.state = State::Failed(tr("The connection dropped before finishing"));
                 // A partial file under the final name would pass for the whole one.
                 if let Some(path) = &e.item.path {
                     if let Err(error) = std::fs::remove_file(path) {
@@ -768,7 +769,7 @@ impl Downloads {
             return;
         }
         if let Some(app) = gio::Application::default() {
-            let notification = gio::Notification::new("Descarga completada");
+            let notification = gio::Notification::new(&tr("Download complete"));
             notification.set_body(Some(name));
             app.send_notification(Some(&format!("download-{id}")), &notification);
         }
@@ -943,7 +944,7 @@ fn load_entry(v: &Value) -> Option<Item> {
                 item.received = partial.len();
             }
             None => {
-                item.state = State::Failed("Interrumpida al cerrar el navegador".into());
+                item.state = State::Failed(tr("Interrupted when the browser was closed"));
                 // Only one process owns the profile, so what WebKit left behind is dead.
                 if let Some(path) = &item.path {
                     let temporary = with_suffix(path, WEBKIT_SUFFIX);

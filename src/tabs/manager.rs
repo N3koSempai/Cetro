@@ -8,6 +8,7 @@
 //! 4. **Recursos compartidos**: una sola `NetworkSession` (cookies, caché, DNS, favicons) y un solo
 //!    `UserContentManager` para todas las pestañas.
 
+use crate::i18n::{tr, trf};
 use super::event::{EventBus, TabEvent, TabId};
 use super::policy::{select_victims, Candidate, Policy, Pressure};
 use super::session::SessionState;
@@ -219,7 +220,7 @@ impl TabManager {
         });
         self.tabs.borrow_mut().push(tab.clone());
         let page = self.tab_view.append(&tab.root);
-        page.set_title("Nueva pestaña");
+        page.set_title(&tr("New tab"));
         *tab.page.borrow_mut() = Some(page.clone());
         self.bus.emit(TabEvent::Created(id));
         if select {
@@ -348,7 +349,7 @@ impl TabManager {
         }));
         self.search.refresh_if_stale();
         if !self.search.has_list() {
-            self.show_search_status(tab, "Obteniendo instancias de búsqueda de searx.space…");
+            self.show_search_status(tab, &tr("Getting search instances from searx.space…"));
         }
         let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
         self.search.when_ready(move |ready| {
@@ -359,7 +360,7 @@ impl TabManager {
             }
             match ready {
                 Ok(()) => m.try_next_instance(&t),
-                Err(e) => m.fail_search(&t, &format!("No se pudo obtener la lista de instancias: {e}")),
+                Err(e) => m.fail_search(&t, &trf("Could not get the list of instances: {error}", &[("error", &e)])),
             }
         });
     }
@@ -379,7 +380,7 @@ impl TabManager {
         };
         match next {
             Some(uri) => self.ensure_live(tab).load_uri(&uri),
-            None => self.fail_search(tab, "Ninguna instancia de búsqueda disponible ha respondido."),
+            None => self.fail_search(tab, &tr("No available search instance has answered.")),
         }
     }
 
@@ -441,15 +442,16 @@ impl TabManager {
 
     fn fail_search(&self, tab: &Rc<Tab>, reason: &str) {
         let Some(p) = tab.search.take() else { return };
-        self.show_search_status(tab, &format!("{reason} Pulsa Intro en la barra de búsqueda para reintentar."));
+        self.show_search_status(tab, &format!("{reason} {}", tr("Press Enter in the search bar to try again.")));
         tab.set_address(&p.query);
     }
 
     fn show_search_status(&self, tab: &Rc<Tab>, message: &str) {
         let html = format!(
-            "<meta charset=utf-8><title>Búsqueda</title>\
+            "<meta charset=utf-8><title>{}</title>\
              <meta name=color-scheme content=dark>\
              <style>{}body{{padding:32px}}</style><p>{}</p>",
+            glib::markup_escape_text(&tr("Web search")),
             crate::theme::PAGE_CSS,
             glib::markup_escape_text(message)
         );
@@ -560,7 +562,7 @@ impl TabManager {
             let json = match wv.evaluate_javascript_future(reader::SCRIPT, Some(reader::WORLD), None).await {
                 Ok(v) => v.to_str().to_string(),
                 Err(e) => {
-                    eprintln!("[reader] fallo al extraer: {e}");
+                    eprintln!("[reader] extraction failed: {e}");
                     String::new()
                 }
             };
@@ -928,17 +930,17 @@ impl TabManager {
         let (load, remove, copy) = (self.passwords.clone(), self.passwords.clone(), self.passwords.clone());
         library::Section {
             name: "passwords",
-            title: "Contraseñas",
+            title: tr("Passwords"),
             load: Box::new(move |filter: &str, show: library::Show| {
                 let (passwords, filter) = (load.clone(), filter.to_lowercase());
                 glib::spawn_future_local(async move {
                     let saved = passwords.logins(None).await.into_iter().map(|(origin, username)| library::Item {
-                        title: if username.is_empty() { "(sin usuario)".into() } else { username.clone() },
-                        detail: format!("{origin} · clic para copiar la contraseña"),
+                        title: if username.is_empty() { tr("(no username)") } else { username.clone() },
+                        detail: format!("{origin} · {}", tr("click to copy the password")),
                         key: format!("{origin}\n{username}"),
                     });
                     let never = passwords.never_saved().into_iter().map(|origin| library::Item {
-                        title: "No guardar nunca".into(),
+                        title: tr("Never save"),
                         detail: origin.clone(),
                         key: format!("never\n{origin}"),
                     });
@@ -967,7 +969,7 @@ impl TabManager {
         let weak = self.weak.clone();
         library::Section {
             name: "bookmarks",
-            title: "Marcadores",
+            title: tr("Bookmarks"),
             load: Box::new(move |filter: &str, show: library::Show| {
                 show(places.bookmarks(filter).into_iter().map(item).collect())
             }),
@@ -991,7 +993,7 @@ impl TabManager {
         let weak = self.weak.clone();
         library::Section {
             name: "history",
-            title: "Historial",
+            title: tr("History"),
             load: Box::new(move |filter: &str, show: library::Show| {
                 show(places.recent(filter, 500).into_iter().map(item).collect())
             }),
@@ -1001,7 +1003,7 @@ impl TabManager {
                     m.open_address(url);
                 }
             }),
-            clear: Some(("Borrar todo el historial", Box::new(move || clear.clear()))),
+            clear: Some((tr("Clear all history"), Box::new(move || clear.clear()))),
         }
     }
 
@@ -1208,7 +1210,7 @@ impl TabManager {
                     tab.search.replace(None);
                     tab.set_dormant(Snapshot::default());
                     tab.set_address("");
-                    page.set_title("Nueva pestaña");
+                    page.set_title(&tr("New tab"));
                     page.set_loading(false);
                 }
             });
@@ -1256,7 +1258,8 @@ impl TabManager {
                 let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) else { return };
                 let title = wv.title().map(|s| s.to_string()).unwrap_or_default();
                 if let Some(p) = t.page.borrow().as_ref() {
-                    p.set_title(if title.is_empty() { "Sin título" } else { &title });
+                    let untitled = tr("Untitled");
+                    p.set_title(if title.is_empty() { &untitled } else { &title });
                 }
                 if let Some(uri) = wv.uri().filter(|u| t.recorded.borrow().as_str() == u.as_str()) {
                     m.places.set_title(&uri, &title);
@@ -1337,9 +1340,9 @@ impl TabManager {
                 eprintln!("[wk] load_failed {ev:?} {uri}: {err}");
                 false
             });
-            wv.connect_web_process_terminated(|_, r| eprintln!("[wk] proceso web terminado: {r:?}"));
+            wv.connect_web_process_terminated(|_, r| eprintln!("[wk] web process terminated: {r:?}"));
             wv.connect_estimated_load_progress_notify(|wv| {
-                eprintln!("[wk] progreso {:.0}%", wv.estimated_load_progress() * 100.0);
+                eprintln!("[wk] progress {:.0}%", wv.estimated_load_progress() * 100.0);
             });
         }
         // target=_blank / window.open: nueva pestaña con vista relacionada (comparte proceso y opener).
@@ -1414,16 +1417,16 @@ fn watch_errors(wv: &WebView) {
         {
             return false;
         }
-        let page = ErrorPage { title: "No se pudo abrir la página", detail: error.message().to_string() };
+        let page = ErrorPage { title: tr("Could not open the page"), detail: error.message().to_string() };
         wv.load_alternate_html(&errors::render(&page, uri), uri, None);
         true
     });
     wv.connect_load_failed_with_tls_errors(|wv, uri, _, flags| {
         let page = ErrorPage {
-            title: "La conexión no es segura",
-            detail: format!(
-                "El certificado del sitio {}. No se ha enviado nada.",
-                errors::certificate_problems(flags)
+            title: tr("The connection is not secure"),
+            detail: trf(
+                "The site's certificate {problems}. Nothing has been sent.",
+                &[("problems", &errors::certificate_problems(flags))],
             ),
         };
         wv.load_alternate_html(&errors::render(&page, uri), uri, None);
@@ -1432,11 +1435,11 @@ fn watch_errors(wv: &WebView) {
     wv.connect_web_process_terminated(|wv, reason| {
         let detail = match reason {
             WebProcessTerminationReason::TerminatedByApi => return,
-            WebProcessTerminationReason::ExceededMemoryLimit => "La página usaba demasiada memoria.",
-            _ => "El proceso que mostraba la página se ha cerrado.",
+            WebProcessTerminationReason::ExceededMemoryLimit => tr("The page was using too much memory."),
+            _ => tr("The process showing the page has closed."),
         };
         let uri = wv.uri().map(|u| u.to_string()).unwrap_or_default();
-        let page = ErrorPage { title: "La página ha fallado", detail: detail.to_string() };
+        let page = ErrorPage { title: tr("The page has crashed"), detail };
         wv.load_alternate_html(&errors::render(&page, &uri), &uri, None);
     });
 }
