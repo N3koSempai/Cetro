@@ -18,6 +18,7 @@ mod suggest;
 mod tabs;
 mod theme;
 mod url;
+mod welcome;
 mod zoom;
 
 use crate::i18n::{tr, trf};
@@ -30,7 +31,85 @@ use webkit6::prelude::*;
 
 const APP_ID: &str = "io.github.N3koSempai.Cetro";
 
-fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, adw::ApplicationWindow) {
+/// The window and what it holds: the welcome pages first, the browser once they are accepted.
+struct Instance {
+    window: glib::WeakRef<adw::ApplicationWindow>,
+    manager: RefCell<Option<Rc<TabManager>>>,
+    /// Addresses asked for while the browser did not exist yet.
+    waiting: RefCell<Vec<String>>,
+}
+
+impl Instance {
+    fn open(&self, address: String) {
+        match self.manager.borrow().as_ref() {
+            Some(mgr) => {
+                let tab = mgr.open(None, true);
+                mgr.submit_url(&tab, &address);
+            }
+            None => self.waiting.borrow_mut().push(address),
+        }
+    }
+}
+
+fn build_window(app: &adw::Application) -> adw::ApplicationWindow {
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title("Cetro Browser")
+        .default_width(1200)
+        .default_height(800)
+        .build();
+    // A print dialog still open waits in a main loop of its own, which quit() does not end: the
+    // process would stay alive without a window. The session is already saved by then.
+    let app = app.clone();
+    window.connect_unrealize(move |_| {
+        app.quit();
+        // Never reached when quitting works.
+        glib::timeout_add_seconds_local_once(2, || std::process::exit(0));
+    });
+    window
+}
+
+/// Nothing of the browser exists until the license is accepted: no page loads, no session comes
+/// back and no list is downloaded.
+fn start(app: &adw::Application, address: Option<String>) -> Rc<Instance> {
+    let window = build_window(app);
+    let instance = Rc::new(Instance {
+        window: window.downgrade(),
+        manager: Default::default(),
+        waiting: RefCell::new(address.into_iter().collect()),
+    });
+    let browse = {
+        let (app, instance) = (app.clone(), instance.clone());
+        move || {
+            let Some(window) = instance.window.upgrade() else { return };
+            let addresses = instance.waiting.take();
+            let manager = build_browser(&app, &window, addresses);
+            instance.manager.replace(Some(manager));
+        }
+    };
+    let data_dir = tabs::data_dir();
+    match welcome::pending(&data_dir) {
+        Some(pending) => {
+            // The saved text size applies here too.
+            settings::Store::load(data_dir.join("settings.json")).apply_interface();
+            let accepted = move || {
+                welcome::accept(&data_dir);
+                browse();
+            };
+            window.set_content(Some(&welcome::ui::build(&window, pending, accepted)));
+            window.present();
+        }
+        None => {
+            browse();
+            window.present();
+        }
+    }
+    instance
+}
+
+/// Puts the browser in the window, with `addresses` open.
+fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addresses: Vec<String>) -> Rc<TabManager> {
+    let window = window.clone();
     let tab_view = adw::TabView::new();
     let tab_bar = adw::TabBar::builder().view(&tab_view).autohide(false).build();
 
@@ -67,24 +146,8 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     toolbar.add_top_bar(&mgr.passwords.bar);
     toolbar.set_content(Some(&stack));
 
-    let window = adw::ApplicationWindow::builder()
-        .application(app)
-        .title("Cetro Browser")
-        .default_width(1200)
-        .default_height(800)
-        .content(&toolbar)
-        .build();
+    window.set_content(Some(&toolbar));
     mgr.downloads.set_parent(&window);
-    // A print dialog still open waits in a main loop of its own, which quit() does not end: the
-    // process would stay alive without a window. The session is already saved by then.
-    {
-        let app = app.clone();
-        window.connect_unrealize(move |_| {
-            app.quit();
-            // Never reached when quitting works.
-            glib::timeout_add_seconds_local_once(2, || std::process::exit(0));
-        });
-    }
     // Before the confirmation below, which can stop the signal.
     {
         let m = mgr.clone();
@@ -246,7 +309,8 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     mgr.settings.apply_interface();
 
     // Pestaña inicial
-    match start {
+    let mut addresses = addresses.into_iter();
+    match addresses.next() {
         Some(text) if restored => {
             let tab = mgr.open(None, true);
             mgr.submit_url(&tab, &text);
@@ -260,8 +324,10 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
             mgr.home().ai_entry.grab_focus();
         }
     }
-
-    window.present();
+    for text in addresses {
+        let tab = mgr.open(None, true);
+        mgr.submit_url(&tab, &text);
+    }
 
     // Diagnóstico: `CETRO_ASK=<pregunta>` la envía a la IA, escribe las etapas en stderr y sale.
     if let Ok(query) = std::env::var("CETRO_ASK") {
@@ -272,7 +338,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     if std::env::var_os("CETRO_SELFTEST").is_some() {
         selftest::run(mgr.clone());
     }
-    (mgr, window)
+    mgr
 }
 
 /// Closing the window ends the process and with it any running download: ask first.
@@ -322,31 +388,26 @@ fn main() -> glib::ExitCode {
         gtk::Window::set_default_icon_name(APP_ID);
     });
 
-    // The running window, if any. Weak: closing it must end the application.
-    let running: RefCell<Option<(Rc<TabManager>, glib::WeakRef<adw::ApplicationWindow>)>> = Default::default();
+    // The running window, if any. It is held weakly: closing it must end the application.
+    let running: RefCell<Option<Rc<Instance>>> = Default::default();
     app.connect_command_line(move |app, command_line| {
         // Initial address: the first argument that is not an option.
-        let start = command_line
+        let address = command_line
             .arguments()
             .into_iter()
             .skip(1)
             .map(|a| a.to_string_lossy().into_owned())
             .find(|a| !a.starts_with('-'));
-        let existing = running.borrow().as_ref().and_then(|(m, w)| Some((m.clone(), w.upgrade()?)));
+        let existing = running.borrow().as_ref().and_then(|i| Some((i.clone(), i.window.upgrade()?)));
         match existing {
-            Some((mgr, window)) => {
-                match start {
-                    Some(text) => {
-                        let tab = mgr.open(None, true);
-                        mgr.submit_url(&tab, &text);
-                    }
-                    None => {}
+            Some((instance, window)) => {
+                if let Some(address) = address {
+                    instance.open(address);
                 }
                 window.present();
             }
             None => {
-                let (mgr, window) = build_ui(app, start);
-                running.replace(Some((mgr, window.downgrade())));
+                running.replace(Some(start(app, address)));
             }
         }
         glib::ExitCode::SUCCESS

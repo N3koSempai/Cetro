@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-05 21:04-0500\n"
+"POT-Creation-Date: 2026-12-05 21:36-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -672,52 +672,52 @@ msgstr ""
 msgid "Library"
 msgstr ""
 
-#: src/main.rs:38
+#: src/main.rs:117
 msgid "New tab (Ctrl+T)"
 msgstr ""
 
-#: src/main.rs:46 src/tabs/manager.rs:991
+#: src/main.rs:125 src/tabs/manager.rs:991
 msgid "Bookmarks"
 msgstr ""
 
-#: src/main.rs:47 src/tabs/manager.rs:1015
+#: src/main.rs:126 src/tabs/manager.rs:1015
 msgid "History"
 msgstr ""
 
-#: src/main.rs:48
+#: src/main.rs:127
 msgid "Reopen closed tab"
 msgstr ""
 
-#: src/main.rs:49 src/tabs/manager.rs:952
+#: src/main.rs:128 src/tabs/manager.rs:952
 msgid "Passwords"
 msgstr ""
 
-#: src/main.rs:50
+#: src/main.rs:129
 msgid "Forget this site's permissions"
 msgstr ""
 
-#: src/main.rs:51 src/settings/ui.rs:17
+#: src/main.rs:130 src/settings/ui.rs:17
 msgid "Settings"
 msgstr ""
 
-#: src/main.rs:53
+#: src/main.rs:132
 msgid "Menu"
 msgstr ""
 
-#: src/main.rs:288
+#: src/main.rs:354
 msgid "Quit and cancel the downloads?"
 msgstr ""
 
-#: src/main.rs:289
+#: src/main.rs:355
 #, rust-format
 msgid "Downloads in progress: {n}."
 msgstr ""
 
-#: src/main.rs:290
+#: src/main.rs:356
 msgid "Keep downloading"
 msgstr ""
 
-#: src/main.rs:290
+#: src/main.rs:356 src/welcome/ui.rs:148
 msgid "Quit"
 msgstr ""
 
@@ -992,7 +992,7 @@ msgstr ""
 msgid "Channel"
 msgstr ""
 
-#: src/settings/ui.rs:201
+#: src/settings/ui.rs:201 src/welcome/ui.rs:74
 msgid "License"
 msgstr ""
 
@@ -1108,4 +1108,64 @@ msgstr ""
 
 #: src/tabs/tab.rs:278
 msgid "Stop"
+msgstr ""
+
+#: src/welcome/ui.rs:24
+msgid "Ask your local AI"
+msgstr ""
+
+#: src/welcome/ui.rs:25
+msgid ""
+"Answers with cited sources, generated on your own computer by Hetairos AI."
+msgstr ""
+
+#: src/welcome/ui.rs:26
+msgid ""
+"Hetairos AI is installed separately; without it Cetro is a regular browser. "
+"Searches go to public SearXNG instances."
+msgstr ""
+
+#: src/welcome/ui.rs:31
+msgid "Browse without ads"
+msgstr ""
+
+#: src/welcome/ui.rs:32
+msgid ""
+"A built-in blocker stops ads and trackers. You can pause it whenever a site "
+"needs it."
+msgstr ""
+
+#: src/welcome/ui.rs:37
+msgid "Read in peace, use less memory"
+msgstr ""
+
+#: src/welcome/ui.rs:38
+msgid ""
+"Reader mode keeps only the text of a page, and idle tabs sleep to save "
+"memory."
+msgstr ""
+
+#: src/welcome/ui.rs:75
+msgid "Free for non-commercial use. Please read it before accepting."
+msgstr ""
+
+#: src/welcome/ui.rs:145
+msgid "Back"
+msgstr ""
+
+#: src/welcome/ui.rs:146
+msgid "Skip"
+msgstr ""
+
+#: src/welcome/ui.rs:147
+msgid "Next"
+msgstr ""
+
+#: src/welcome/ui.rs:149
+msgid "Accept and start"
+msgstr ""
+
+#: src/welcome/ui.rs:201
+#, rust-format
+msgid "Step {step} of {total}"
 msgstr ""

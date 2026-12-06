@@ -99,3 +99,59 @@ entry.cetro-address {
   font-family: "IBM Plex Mono", monospace;
   font-size: 13px;
 }
+
+/* ---- Welcome and license ---- */
+
+.cetro-welcome-icon {
+  color: var(--cetro-accent);
+}
+
+.cetro-welcome-title {
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--cetro-strong);
+}
+
+.cetro-welcome-body {
+  font-size: 19px;
+}
+
+.cetro-hero .cetro-note {
+  font-size: 15px;
+}
+
+button.cetro-nav {
+  min-height: 52px;
+  min-width: 128px;
+  padding: 0 28px;
+  font-size: 17px;
+  font-weight: 600;
+  border-radius: 14px;
+}
+
+.cetro-license {
+  border-radius: 14px;
+  border: 1px solid var(--cetro-line);
+  background-color: var(--cetro-raised);
+}
+
+.cetro-license label {
+  padding: 20px;
+  font-size: 16px;
+}
+
+.cetro-license:focus-visible {
+  border-color: var(--cetro-accent);
+}
+
+.cetro-dot {
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 5px;
+  background-color: var(--cetro-line);
+}
+
+.cetro-dot.current {
+  min-width: 30px;
+  background-color: var(--cetro-accent);
+}
