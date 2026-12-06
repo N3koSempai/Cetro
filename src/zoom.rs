@@ -1,12 +1,12 @@
 //! Page zoom, remembered per site.
 
 use gtk::glib;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// The levels common browsers step through.
-const LEVELS: [f64; 16] = [0.3, 0.5, 0.67, 0.8, 0.9, 1.0, 1.1, 1.2, 1.33, 1.5, 1.7, 2.0, 2.4, 3.0, 4.0, 5.0];
+pub const LEVELS: [f64; 16] = [0.3, 0.5, 0.67, 0.8, 0.9, 1.0, 1.1, 1.2, 1.33, 1.5, 1.7, 2.0, 2.4, 3.0, 4.0, 5.0];
 const EPSILON: f64 = 0.005;
 
 /// The next level from `current`, which need not be one of the steps.
@@ -19,8 +19,9 @@ pub fn step(current: f64, zoom_in: bool) -> f64 {
     next.copied().unwrap_or(current)
 }
 
-pub fn is_default(level: f64) -> bool {
-    (level - 1.0).abs() < EPSILON
+/// Whether two levels are the same one: WebKit does not give back the exact number.
+pub fn same(a: f64, b: f64) -> bool {
+    (a - b).abs() < EPSILON
 }
 
 /// What a level is remembered under: the host of a web page or the name of an internal page.
@@ -51,22 +52,32 @@ fn serialize(levels: &BTreeMap<String, f64>) -> String {
 pub struct Store {
     file: PathBuf,
     levels: RefCell<BTreeMap<String, f64>>,
+    /// Level of the sites without one of their own.
+    default: Cell<f64>,
 }
 
 impl Store {
-    pub fn load(file: PathBuf) -> Self {
+    pub fn load(file: PathBuf, default: f64) -> Self {
         let levels = std::fs::read_to_string(&file).map(|t| parse(&t)).unwrap_or_default();
-        Self { file, levels: RefCell::new(levels) }
+        Self { file, levels: RefCell::new(levels), default: Cell::new(default) }
+    }
+
+    pub fn default_level(&self) -> f64 {
+        self.default.get()
+    }
+
+    pub fn set_default(&self, level: f64) {
+        self.default.set(level);
     }
 
     pub fn level(&self, site: Option<&str>) -> f64 {
-        site.and_then(|s| self.levels.borrow().get(s).copied()).unwrap_or(1.0)
+        site.and_then(|s| self.levels.borrow().get(s).copied()).unwrap_or_else(|| self.default.get())
     }
 
     pub fn set(&self, site: &str, level: f64) {
         {
             let mut levels = self.levels.borrow_mut();
-            if is_default(level) {
+            if same(level, self.default.get()) {
                 levels.remove(site);
             } else {
                 levels.insert(site.to_string(), level);

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-05 19:43-0500\n"
+"POT-Creation-Date: 2026-12-05 21:04-0500\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -59,7 +59,7 @@ msgstr "Si Hetairos pide permiso, responde en su diálogo…"
 msgid "Preparing the search: waiting for Hetairos to be free…"
 msgstr "Preparando la búsqueda: esperando a que Hetairos quede libre…"
 
-#: src/ai/mod.rs:150
+#: src/ai/mod.rs:150 src/settings/ui.rs:74
 msgid "Search"
 msgid_plural "Searches"
 msgstr[0] "Búsqueda"
@@ -319,7 +319,7 @@ msgstr "Pausar en {site}"
 msgid "Pause on this site"
 msgstr "Pausar en este sitio"
 
-#: src/blocker/ui.rs:171
+#: src/blocker/ui.rs:171 src/settings/ui.rs:88
 msgid "Blocker"
 msgstr "Bloqueador"
 
@@ -673,56 +673,52 @@ msgstr "No se puede deshacer."
 msgid "Library"
 msgstr "Biblioteca"
 
-#: src/main.rs:37
+#: src/main.rs:38
 msgid "New tab (Ctrl+T)"
 msgstr "Nueva pestaña (Ctrl+T)"
 
-#: src/main.rs:45 src/tabs/manager.rs:972
+#: src/main.rs:46 src/tabs/manager.rs:991
 msgid "Bookmarks"
 msgstr "Marcadores"
 
-#: src/main.rs:46 src/tabs/manager.rs:996
+#: src/main.rs:47 src/tabs/manager.rs:1015
 msgid "History"
 msgstr "Historial"
 
-#: src/main.rs:47
+#: src/main.rs:48
 msgid "Reopen closed tab"
 msgstr "Reabrir pestaña cerrada"
 
-#: src/main.rs:48
-msgid "Restore tabs on startup"
-msgstr "Restaurar pestañas al abrir"
-
-#: src/main.rs:49 src/tabs/manager.rs:933
+#: src/main.rs:49 src/tabs/manager.rs:952
 msgid "Passwords"
 msgstr "Contraseñas"
 
 #: src/main.rs:50
-msgid "Offer to save passwords"
-msgstr "Ofrecer guardar contraseñas"
-
-#: src/main.rs:51
 msgid "Forget this site's permissions"
 msgstr "Olvidar los permisos de este sitio"
+
+#: src/main.rs:51 src/settings/ui.rs:17
+msgid "Settings"
+msgstr "Ajustes"
 
 #: src/main.rs:53
 msgid "Menu"
 msgstr "Menú"
 
-#: src/main.rs:284
+#: src/main.rs:288
 msgid "Quit and cancel the downloads?"
 msgstr "¿Salir y cancelar las descargas?"
 
-#: src/main.rs:285
+#: src/main.rs:289
 #, rust-format
 msgid "Downloads in progress: {n}."
 msgstr "Descargas en curso: {n}."
 
-#: src/main.rs:286
+#: src/main.rs:290
 msgid "Keep downloading"
 msgstr "Seguir descargando"
 
-#: src/main.rs:286
+#: src/main.rs:290
 msgid "Quit"
 msgstr "Salir"
 
@@ -858,7 +854,7 @@ msgstr "ninguna instancia cumple los requisitos"
 msgid "searx.space answered {status}"
 msgstr "searx.space respondió {status}"
 
-#: src/search/web.rs:205 src/tabs/manager.rs:363
+#: src/search/web.rs:205 src/tabs/manager.rs:368
 #, rust-format
 msgid "Could not get the list of instances: {error}"
 msgstr "No se pudo obtener la lista de instancias: {error}"
@@ -886,68 +882,190 @@ msgstr[1] ""
 "No se pudo completar la búsqueda: se probaron {n} instancias y no se "
 "obtuvieron resultados. Vuelve a intentarlo más tarde."
 
-#: src/tabs/manager.rs:223 src/tabs/manager.rs:1213
+#: src/settings/ui.rs:72
+msgid "Browser"
+msgstr "Navegador"
+
+#: src/settings/ui.rs:75
+msgid "Search engine"
+msgstr "Motor de búsqueda"
+
+#: src/settings/ui.rs:76
+msgid "Public instances. Other engines are not available yet."
+msgstr "Instancias públicas. Todavía no hay otros motores."
+
+#: src/settings/ui.rs:79
+msgid "Tabs"
+msgstr "Pestañas"
+
+#: src/settings/ui.rs:81
+msgid "Restore tabs on startup"
+msgstr "Restaurar pestañas al abrir"
+
+#: src/settings/ui.rs:83
+msgid "Privacy"
+msgstr "Privacidad"
+
+#: src/settings/ui.rs:85
+msgid "Offer to save passwords"
+msgstr "Ofrecer guardar contraseñas"
+
+#: src/settings/ui.rs:106
+msgid "Default"
+msgstr "Predeterminada"
+
+#: src/settings/ui.rs:128
+msgid "Interface"
+msgstr "Interfaz"
+
+#: src/settings/ui.rs:141
+msgid "Fonts of web pages"
+msgstr "Fuentes de las páginas web"
+
+#: src/settings/ui.rs:142
+msgid "Used where a page does not choose its own."
+msgstr "Se usan donde la página no elige las suyas."
+
+#: src/settings/ui.rs:144
+msgid "Sans-serif font"
+msgstr "Fuente sans-serif"
+
+#: src/settings/ui.rs:146
+msgid "Serif font"
+msgstr "Fuente con serifa"
+
+#: src/settings/ui.rs:148
+msgid "Monospace font"
+msgstr "Fuente monoespaciada"
+
+#: src/settings/ui.rs:153
+msgid "Font size"
+msgstr "Tamaño de letra"
+
+#: src/settings/ui.rs:157
+msgid "Minimum font size"
+msgstr "Tamaño mínimo de letra"
+
+#: src/settings/ui.rs:161
+msgid "Zoom"
+msgstr "Zoom"
+
+#: src/settings/ui.rs:166
+msgid "Default zoom"
+msgstr "Zoom predeterminado"
+
+#: src/settings/ui.rs:171
+msgid "Sites you have zoomed keep their own level."
+msgstr "Los sitios que hayas ampliado conservan su nivel."
+
+#: src/settings/ui.rs:173
+msgid "Zoom text only"
+msgstr "Ampliar solo el texto"
+
+#: src/settings/ui.rs:177
+msgid "Accessibility"
+msgstr "Accesibilidad"
+
+#: src/settings/ui.rs:179
+msgid "Interface text size (%)"
+msgstr "Tamaño del texto de la interfaz (%)"
+
+#: src/settings/ui.rs:183
+msgid "Reduce interface animations"
+msgstr "Reducir animaciones de la interfaz"
+
+#: src/settings/ui.rs:187
+msgid "Browse with a text cursor"
+msgstr "Navegar con cursor de texto"
+
+#: src/settings/ui.rs:191
+msgid "Smooth scrolling"
+msgstr "Desplazamiento suave"
+
+#: src/settings/ui.rs:198
+msgid "About"
+msgstr "Acerca de"
+
+#: src/settings/ui.rs:200
+#, rust-format
+msgid "Version {version}"
+msgstr "Versión {version}"
+
+#: src/settings/ui.rs:201
+msgid "Source code"
+msgstr "Código fuente"
+
+#: src/settings/ui.rs:201
+msgid "Channel"
+msgstr "Canal"
+
+#: src/settings/ui.rs:201
+msgid "License"
+msgstr "Licencia"
+
+#: src/tabs/manager.rs:228 src/tabs/manager.rs:1232 src/tabs/tab.rs:183
+#: src/tabs/tab.rs:334
 msgid "New tab"
 msgstr "Nueva pestaña"
 
-#: src/tabs/manager.rs:352
+#: src/tabs/manager.rs:357
 msgid "Getting search instances from searx.space…"
 msgstr "Obteniendo instancias de búsqueda de searx.space…"
 
-#: src/tabs/manager.rs:383
+#: src/tabs/manager.rs:388
 msgid "No available search instance has answered."
 msgstr "Ninguna instancia de búsqueda disponible ha respondido."
 
-#: src/tabs/manager.rs:445
+#: src/tabs/manager.rs:450
 msgid "Press Enter in the search bar to try again."
 msgstr "Pulsa Intro en la barra de búsqueda para reintentar."
 
-#: src/tabs/manager.rs:454
+#: src/tabs/manager.rs:459
 msgid "Web search"
 msgstr "Búsqueda"
 
-#: src/tabs/manager.rs:938
+#: src/tabs/manager.rs:957
 msgid "(no username)"
 msgstr "(sin usuario)"
 
-#: src/tabs/manager.rs:939
+#: src/tabs/manager.rs:958
 msgid "click to copy the password"
 msgstr "clic para copiar la contraseña"
 
-#: src/tabs/manager.rs:943
+#: src/tabs/manager.rs:962
 msgid "Never save"
 msgstr "No guardar nunca"
 
-#: src/tabs/manager.rs:1006
+#: src/tabs/manager.rs:1025
 msgid "Clear all history"
 msgstr "Borrar todo el historial"
 
-#: src/tabs/manager.rs:1261
+#: src/tabs/manager.rs:1280
 msgid "Untitled"
 msgstr "Sin título"
 
-#: src/tabs/manager.rs:1420
+#: src/tabs/manager.rs:1439
 msgid "Could not open the page"
 msgstr "No se pudo abrir la página"
 
-#: src/tabs/manager.rs:1426
+#: src/tabs/manager.rs:1445
 msgid "The connection is not secure"
 msgstr "La conexión no es segura"
 
-#: src/tabs/manager.rs:1428
+#: src/tabs/manager.rs:1447
 #, rust-format
 msgid "The site's certificate {problems}. Nothing has been sent."
 msgstr "El certificado del sitio {problems}. No se ha enviado nada."
 
-#: src/tabs/manager.rs:1438
+#: src/tabs/manager.rs:1457
 msgid "The page was using too much memory."
 msgstr "La página usaba demasiada memoria."
 
-#: src/tabs/manager.rs:1439
+#: src/tabs/manager.rs:1458
 msgid "The process showing the page has closed."
 msgstr "El proceso que mostraba la página se ha cerrado."
 
-#: src/tabs/manager.rs:1442
+#: src/tabs/manager.rs:1461
 msgid "The page has crashed"
 msgstr "La página ha fallado"
 

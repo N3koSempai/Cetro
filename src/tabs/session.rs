@@ -210,20 +210,11 @@ impl TabManager {
         self.session_changed();
     }
 
-    /// Menu entries of the session: reopening and the restore switch.
+    /// Menu entry of the session: reopening a closed tab.
     pub fn session_actions(self: &Rc<Self>, window: &adw::ApplicationWindow) {
         let reopen = gio::SimpleAction::new("reopen-tab", None);
         let m = self.clone();
         reopen.connect_activate(move |_, _| m.reopen_closed());
         window.add_action(&reopen);
-
-        let restore = gio::SimpleAction::new_stateful("restore-session", None, &self.restores_session().to_variant());
-        let m = self.clone();
-        restore.connect_activate(move |action, _| {
-            let on = !m.restores_session();
-            m.set_restores_session(on);
-            action.set_state(&on.to_variant());
-        });
-        window.add_action(&restore);
     }
 }

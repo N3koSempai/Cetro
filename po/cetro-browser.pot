@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-05 19:43-0500\n"
+"POT-Creation-Date: 2026-12-05 21:04-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -65,7 +65,7 @@ msgstr ""
 msgid "Preparing the search: waiting for Hetairos to be free…"
 msgstr ""
 
-#: src/ai/mod.rs:150
+#: src/ai/mod.rs:150 src/settings/ui.rs:74
 msgid "Search"
 msgid_plural "Searches"
 msgstr[0] ""
@@ -319,7 +319,7 @@ msgstr ""
 msgid "Pause on this site"
 msgstr ""
 
-#: src/blocker/ui.rs:171
+#: src/blocker/ui.rs:171 src/settings/ui.rs:88
 msgid "Blocker"
 msgstr ""
 
@@ -672,56 +672,52 @@ msgstr ""
 msgid "Library"
 msgstr ""
 
-#: src/main.rs:37
+#: src/main.rs:38
 msgid "New tab (Ctrl+T)"
 msgstr ""
 
-#: src/main.rs:45 src/tabs/manager.rs:972
+#: src/main.rs:46 src/tabs/manager.rs:991
 msgid "Bookmarks"
 msgstr ""
 
-#: src/main.rs:46 src/tabs/manager.rs:996
+#: src/main.rs:47 src/tabs/manager.rs:1015
 msgid "History"
 msgstr ""
 
-#: src/main.rs:47
+#: src/main.rs:48
 msgid "Reopen closed tab"
 msgstr ""
 
-#: src/main.rs:48
-msgid "Restore tabs on startup"
-msgstr ""
-
-#: src/main.rs:49 src/tabs/manager.rs:933
+#: src/main.rs:49 src/tabs/manager.rs:952
 msgid "Passwords"
 msgstr ""
 
 #: src/main.rs:50
-msgid "Offer to save passwords"
+msgid "Forget this site's permissions"
 msgstr ""
 
-#: src/main.rs:51
-msgid "Forget this site's permissions"
+#: src/main.rs:51 src/settings/ui.rs:17
+msgid "Settings"
 msgstr ""
 
 #: src/main.rs:53
 msgid "Menu"
 msgstr ""
 
-#: src/main.rs:284
+#: src/main.rs:288
 msgid "Quit and cancel the downloads?"
 msgstr ""
 
-#: src/main.rs:285
+#: src/main.rs:289
 #, rust-format
 msgid "Downloads in progress: {n}."
 msgstr ""
 
-#: src/main.rs:286
+#: src/main.rs:290
 msgid "Keep downloading"
 msgstr ""
 
-#: src/main.rs:286
+#: src/main.rs:290
 msgid "Quit"
 msgstr ""
 
@@ -855,7 +851,7 @@ msgstr ""
 msgid "searx.space answered {status}"
 msgstr ""
 
-#: src/search/web.rs:205 src/tabs/manager.rs:363
+#: src/search/web.rs:205 src/tabs/manager.rs:368
 #, rust-format
 msgid "Could not get the list of instances: {error}"
 msgstr ""
@@ -879,68 +875,190 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/tabs/manager.rs:223 src/tabs/manager.rs:1213
+#: src/settings/ui.rs:72
+msgid "Browser"
+msgstr ""
+
+#: src/settings/ui.rs:75
+msgid "Search engine"
+msgstr ""
+
+#: src/settings/ui.rs:76
+msgid "Public instances. Other engines are not available yet."
+msgstr ""
+
+#: src/settings/ui.rs:79
+msgid "Tabs"
+msgstr ""
+
+#: src/settings/ui.rs:81
+msgid "Restore tabs on startup"
+msgstr ""
+
+#: src/settings/ui.rs:83
+msgid "Privacy"
+msgstr ""
+
+#: src/settings/ui.rs:85
+msgid "Offer to save passwords"
+msgstr ""
+
+#: src/settings/ui.rs:106
+msgid "Default"
+msgstr ""
+
+#: src/settings/ui.rs:128
+msgid "Interface"
+msgstr ""
+
+#: src/settings/ui.rs:141
+msgid "Fonts of web pages"
+msgstr ""
+
+#: src/settings/ui.rs:142
+msgid "Used where a page does not choose its own."
+msgstr ""
+
+#: src/settings/ui.rs:144
+msgid "Sans-serif font"
+msgstr ""
+
+#: src/settings/ui.rs:146
+msgid "Serif font"
+msgstr ""
+
+#: src/settings/ui.rs:148
+msgid "Monospace font"
+msgstr ""
+
+#: src/settings/ui.rs:153
+msgid "Font size"
+msgstr ""
+
+#: src/settings/ui.rs:157
+msgid "Minimum font size"
+msgstr ""
+
+#: src/settings/ui.rs:161
+msgid "Zoom"
+msgstr ""
+
+#: src/settings/ui.rs:166
+msgid "Default zoom"
+msgstr ""
+
+#: src/settings/ui.rs:171
+msgid "Sites you have zoomed keep their own level."
+msgstr ""
+
+#: src/settings/ui.rs:173
+msgid "Zoom text only"
+msgstr ""
+
+#: src/settings/ui.rs:177
+msgid "Accessibility"
+msgstr ""
+
+#: src/settings/ui.rs:179
+msgid "Interface text size (%)"
+msgstr ""
+
+#: src/settings/ui.rs:183
+msgid "Reduce interface animations"
+msgstr ""
+
+#: src/settings/ui.rs:187
+msgid "Browse with a text cursor"
+msgstr ""
+
+#: src/settings/ui.rs:191
+msgid "Smooth scrolling"
+msgstr ""
+
+#: src/settings/ui.rs:198
+msgid "About"
+msgstr ""
+
+#: src/settings/ui.rs:200
+#, rust-format
+msgid "Version {version}"
+msgstr ""
+
+#: src/settings/ui.rs:201
+msgid "Source code"
+msgstr ""
+
+#: src/settings/ui.rs:201
+msgid "Channel"
+msgstr ""
+
+#: src/settings/ui.rs:201
+msgid "License"
+msgstr ""
+
+#: src/tabs/manager.rs:228 src/tabs/manager.rs:1232 src/tabs/tab.rs:183
+#: src/tabs/tab.rs:334
 msgid "New tab"
 msgstr ""
 
-#: src/tabs/manager.rs:352
+#: src/tabs/manager.rs:357
 msgid "Getting search instances from searx.space…"
 msgstr ""
 
-#: src/tabs/manager.rs:383
+#: src/tabs/manager.rs:388
 msgid "No available search instance has answered."
 msgstr ""
 
-#: src/tabs/manager.rs:445
+#: src/tabs/manager.rs:450
 msgid "Press Enter in the search bar to try again."
 msgstr ""
 
-#: src/tabs/manager.rs:454
+#: src/tabs/manager.rs:459
 msgid "Web search"
 msgstr ""
 
-#: src/tabs/manager.rs:938
+#: src/tabs/manager.rs:957
 msgid "(no username)"
 msgstr ""
 
-#: src/tabs/manager.rs:939
+#: src/tabs/manager.rs:958
 msgid "click to copy the password"
 msgstr ""
 
-#: src/tabs/manager.rs:943
+#: src/tabs/manager.rs:962
 msgid "Never save"
 msgstr ""
 
-#: src/tabs/manager.rs:1006
+#: src/tabs/manager.rs:1025
 msgid "Clear all history"
 msgstr ""
 
-#: src/tabs/manager.rs:1261
+#: src/tabs/manager.rs:1280
 msgid "Untitled"
 msgstr ""
 
-#: src/tabs/manager.rs:1420
+#: src/tabs/manager.rs:1439
 msgid "Could not open the page"
 msgstr ""
 
-#: src/tabs/manager.rs:1426
+#: src/tabs/manager.rs:1445
 msgid "The connection is not secure"
 msgstr ""
 
-#: src/tabs/manager.rs:1428
+#: src/tabs/manager.rs:1447
 #, rust-format
 msgid "The site's certificate {problems}. Nothing has been sent."
 msgstr ""
 
-#: src/tabs/manager.rs:1438
+#: src/tabs/manager.rs:1457
 msgid "The page was using too much memory."
 msgstr ""
 
-#: src/tabs/manager.rs:1439
+#: src/tabs/manager.rs:1458
 msgid "The process showing the page has closed."
 msgstr ""
 
-#: src/tabs/manager.rs:1442
+#: src/tabs/manager.rs:1461
 msgid "The page has crashed"
 msgstr ""
 

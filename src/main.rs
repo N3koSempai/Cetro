@@ -13,6 +13,7 @@ mod reader;
 mod search;
 mod selftest;
 mod session;
+mod settings;
 mod suggest;
 mod tabs;
 mod theme;
@@ -45,10 +46,9 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     menu.append(Some(&tr("Bookmarks")), Some("win.bookmarks"));
     menu.append(Some(&tr("History")), Some("win.history"));
     menu.append(Some(&tr("Reopen closed tab")), Some("win.reopen-tab"));
-    menu.append(Some(&tr("Restore tabs on startup")), Some("win.restore-session"));
     menu.append(Some(&tr("Passwords")), Some("win.passwords"));
-    menu.append(Some(&tr("Offer to save passwords")), Some("win.save-passwords"));
     menu.append(Some(&tr("Forget this site's permissions")), Some("win.forget-permissions"));
+    menu.append(Some(&tr("Settings")), Some("win.settings"));
     let menu_btn = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).primary(true).build();
     menu_btn.set_tooltip_text(Some(&tr("Menu")));
     header.pack_end(&menu_btn);
@@ -214,16 +214,19 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
         add("passwords", Box::new(move || m.open_library(w.upcast_ref(), "passwords")));
     }
     {
-        let offers = mgr.passwords.offers_to_save().to_variant();
-        let action = gio::SimpleAction::new_stateful("save-passwords", None, &offers);
-        let passwords = mgr.passwords.clone();
-        action.connect_activate(move |action, _| {
-            let on = !passwords.offers_to_save();
-            passwords.set_offers_to_save(on);
-            action.set_state(&on.to_variant());
-        });
-        window.add_action(&action);
+        let (m, w) = (mgr.clone(), window.clone());
+        // One at a time: the shortcut must not stack dialogs.
+        let shown: RefCell<glib::WeakRef<adw::PreferencesDialog>> = Default::default();
+        add(
+            "settings",
+            Box::new(move || {
+                if shown.borrow().upgrade().is_none_or(|d| d.root().is_none()) {
+                    shown.replace(settings::ui::dialog(&m, &w).downgrade());
+                }
+            }),
+        );
     }
+    app.set_accels_for_action("win.settings", &["<Control>comma"]);
     app.set_accels_for_action("win.find", &["<Control>f"]);
     app.set_accels_for_action("win.find-next", &["<Control>g", "F3"]);
     app.set_accels_for_action("win.find-previous", &["<Control><Shift>g", "<Shift>F3"]);
@@ -240,6 +243,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     // Diagnostic runs leave the saved session alone.
     let restored = !is_diagnostic() && mgr.start_session(tabs::data_dir().join("session"));
     mgr.session_actions(&window);
+    mgr.settings.apply_interface();
 
     // Pestaña inicial
     match start {

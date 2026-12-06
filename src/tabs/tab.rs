@@ -254,9 +254,9 @@ impl Tab {
         self.inputs.set_visible(show);
     }
 
-    pub fn show_zoom(&self, level: f64) {
+    pub fn show_zoom(&self, level: f64, default: f64) {
         self.zoom.set_label(&format!("{:.0} %", level * 100.0));
-        self.zoom.set_visible(!crate::zoom::is_default(level));
+        self.zoom.set_visible(!crate::zoom::same(level, default));
     }
 
     pub fn show_bookmarked(&self, bookmarked: bool) {
@@ -326,7 +326,7 @@ impl Tab {
     pub fn set_dormant(&self, snap: Snapshot) {
         self.find.close();
         self.permissions.cancel();
-        self.show_zoom(1.0);
+        self.zoom.set_visible(false);
         self.show_loading(false, 0.0);
         self.show_bookmarked(false);
         self.logins.set_visible(false);

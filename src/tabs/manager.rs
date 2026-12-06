@@ -111,6 +111,7 @@ pub struct TabManager {
     policy: Policy,
     pub downloads: Rc<Downloads>,
     zoom: zoom::Store,
+    pub settings: crate::settings::Store,
     permissions: Rc<permissions::Store>,
     places: Rc<Places>,
     pub passwords: Rc<Passwords>,
@@ -127,11 +128,15 @@ impl TabManager {
         let permissions = Rc::new(permissions::Store::load(data_dir().join("permissions")));
         announce_notification_permissions(permissions.clone());
         let passwords = Passwords::new(data_dir().join("passwords"));
+        let preferences = crate::settings::Store::load(data_dir().join("settings.json"));
+        preferences.apply_web(&shared.settings);
+        let zoom_levels = zoom::Store::load(data_dir().join("zoom"), preferences.get().zoom);
         let mgr = Rc::new_cyclic(|weak| Self {
             tab_view,
             shared,
             downloads,
-            zoom: zoom::Store::load(data_dir().join("zoom")),
+            zoom: zoom_levels,
+            settings: preferences,
             permissions,
             places: Rc::new(Places::open(&data_dir().join("places.sqlite"))),
             passwords,
@@ -596,7 +601,21 @@ impl TabManager {
         }
     }
 
-    /// Zooms the visible page one step, or back to 100 % when `zoom_in` is `None`.
+    /// Saves a change of the settings dialog and applies it to what is open.
+    pub fn change_settings(&self, change: impl FnOnce(&mut crate::settings::Preferences)) {
+        self.settings.change(change);
+        self.settings.apply_web(&self.shared.settings);
+        self.settings.apply_interface();
+        self.zoom.set_default(self.settings.get().zoom);
+        for tab in self.tabs.borrow().iter() {
+            let Some(wv) = tab.webview() else { continue };
+            let site = wv.uri().and_then(|u| zoom::site(&u));
+            wv.set_zoom_level(self.zoom.level(site.as_deref()));
+            tab.show_zoom(wv.zoom_level(), self.zoom.default_level());
+        }
+    }
+
+    /// Zooms the visible page one step, or back to the default when `zoom_in` is `None`.
     pub fn zoom(&self, zoom_in: Option<bool>) {
         if let Some(wv) = self.active_view().webview() {
             self.zoom_view(&wv, zoom_in);
@@ -604,7 +623,7 @@ impl TabManager {
     }
 
     fn zoom_view(&self, wv: &WebView, zoom_in: Option<bool>) {
-        let level = zoom_in.map_or(1.0, |z| zoom::step(wv.zoom_level(), z));
+        let level = zoom_in.map_or_else(|| self.zoom.default_level(), |z| zoom::step(wv.zoom_level(), z));
         wv.set_zoom_level(level);
         let Some(site) = wv.uri().and_then(|u| zoom::site(&u)) else { return };
         self.zoom.set(&site, level);
@@ -627,10 +646,10 @@ impl TabManager {
                 wv.set_zoom_level(m.zoom.level(site.as_deref()));
             }
         });
-        let t = Rc::downgrade(tab);
+        let (t, m) = (Rc::downgrade(tab), self.weak.clone());
         wv.connect_zoom_level_notify(move |wv| {
-            if let Some(t) = t.upgrade() {
-                t.show_zoom(wv.zoom_level());
+            if let (Some(t), Some(m)) = (t.upgrade(), m.upgrade()) {
+                t.show_zoom(wv.zoom_level(), m.zoom.default_level());
             }
         });
         // Ctrl + wheel, which WebKitGTK leaves to the application.
@@ -915,7 +934,7 @@ impl TabManager {
     }
 
     /// Opens `url` in a new tab.
-    fn open_address(&self, url: &str) {
+    pub fn open_address(&self, url: &str) {
         let tab = self.open(None, true);
         self.submit_url(&tab, url);
     }
