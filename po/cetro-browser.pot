@@ -1146,7 +1146,7 @@ msgid ""
 msgstr ""
 
 #: src/welcome/ui.rs:75
-msgid "Free for non-commercial use. Please read it before accepting."
+msgid "Cetro is source-available software. Take a look before you start."
 msgstr ""
 
 #: src/welcome/ui.rs:145

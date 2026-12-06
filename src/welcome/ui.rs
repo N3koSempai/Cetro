@@ -71,7 +71,7 @@ fn license_page() -> (gtk::Box, gtk::ScrolledWindow) {
     let page = gtk::Box::new(gtk::Orientation::Vertical, 12);
     page.set_margin_top(8);
     page.append(&text(&tr("License"), "cetro-welcome-title"));
-    page.append(&text(&tr("Free for non-commercial use. Please read it before accepting."), "cetro-welcome-body"));
+    page.append(&text(&tr("Cetro is source-available software. Take a look before you start."), "cetro-welcome-body"));
 
     let license = gtk::Label::builder().use_markup(true).label(markup(LICENSE)).wrap(true).xalign(0.0).build();
     license.set_max_width_chars(64);

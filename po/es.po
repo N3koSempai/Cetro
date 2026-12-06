@@ -1153,8 +1153,8 @@ msgid ""
 msgstr "El modo lectura deja solo el texto de la página, y las pestañas inactivas se duermen para ahorrar memoria."
 
 #: src/welcome/ui.rs:75
-msgid "Free for non-commercial use. Please read it before accepting."
-msgstr "Gratis para uso no comercial. Léela antes de aceptar."
+msgid "Cetro is source-available software. Take a look before you start."
+msgstr "Cetro es software de código disponible. Échale un vistazo antes de empezar."
 
 #: src/welcome/ui.rs:145
 msgid "Back"
