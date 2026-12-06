@@ -143,7 +143,7 @@ impl Passwords {
         this
     }
 
-    /// Starts watching the forms of every page that uses `content`.
+    /// Starts watching the forms of the pages of the view that uses `content`.
     pub fn watch(self: &Rc<Self>, content: &UserContentManager) {
         let weak = Rc::downgrade(self);
         content.connect_script_message_received(Some(HANDLER), move |_, value| {

@@ -5,6 +5,9 @@ A lightweight Linux web browser (Rust, GTK4, WebKitGTK) with a search powered by
 A new tab has two inputs: ask the AI, or search and open addresses as usual. The AI runs on your machine through
 [Hetairos AI](https://flathub.org/apps/io.github.N3kosempai.hetairos-ai) and cites its sources; without it, Cetro is a regular browser.
 
+It blocks ads and trackers with the EasyList and uBlock Origin lists, downloaded to your machine, and can be paused per site or
+tab.
+
 ## Install
 
 Download the `.flatpak` bundle from [Releases](https://github.com/N3koSempai/Cetro/releases) and run:
@@ -18,8 +21,9 @@ The bundle **does not update itself**. WebKit security updates arrive with the G
 
 ## Limitations
 
-No ad or tracker blocking, private mode, extensions, sync or video calls. The interface is in Spanish only. The common search uses
-public SearXNG instances, so it can be slow or fail. History and session files are not encrypted.
+No private mode, extensions, sync or video calls. The ad blocker does not support every filter, so some ads get through. The
+interface is in Spanish only. The common search uses public SearXNG instances, so it can be slow or fail. History and session files
+are not encrypted.
 
 ## Build
 
@@ -31,8 +35,8 @@ flatpak-builder --user --install --force-clean build-dir packaging/io.github.N3k
 
 ## En español
 
-Navegador ligero para Linux con búsqueda mediante IA local (Hetairos AI). Es una versión alfa: sin bloqueo de anuncios, modo
-privado, extensiones ni sincronización, y no se actualiza sola.
+Navegador ligero para Linux con búsqueda mediante IA local (Hetairos AI). Bloquea anuncios y
+rastreadores. Es una versión alfa: sin modo privado, extensiones ni sincronización, y no se actualiza sola.
 
 ## License
 

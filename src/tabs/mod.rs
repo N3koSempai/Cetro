@@ -8,4 +8,6 @@ pub mod policy;
 mod session;
 mod tab;
 
+pub use event::TabId;
 pub use manager::{data_dir, TabManager};
+pub use tab::Tab;

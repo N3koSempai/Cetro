@@ -1,5 +1,6 @@
 mod ai;
 mod ask;
+mod blocker;
 mod downloads;
 mod errors;
 mod find;
@@ -50,6 +51,7 @@ fn build_ui(app: &adw::Application, start: Option<String>) -> (Rc<TabManager>, a
     menu_btn.set_tooltip_text(Some("Menú"));
     header.pack_end(&menu_btn);
     header.pack_end(&downloads_btn);
+    header.pack_end(&blocker::ui::button(mgr.clone()));
 
     // Sin pestañas se muestra el hero; con pestañas, la vista de pestañas y su barra.
     let stack = gtk::Stack::new();

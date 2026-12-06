@@ -22,6 +22,7 @@ use crate::places::{self, Place, Places, Visit};
 use crate::reader;
 use crate::search::{self, search_url, SearchService, Verdict};
 use crate::suggest::Suggester;
+use crate::blocker::Blocker;
 use crate::url::{classify, is_restorable, Input};
 use crate::zoom;
 use adw::prelude::*;
@@ -51,11 +52,10 @@ pub fn data_dir() -> std::path::PathBuf {
     glib::user_data_dir().join("cetro-browser")
 }
 
-/// Recursos compartidos por todas las pestañas. Punto de enganche para extensiones:
-/// scripts/estilos de usuario y filtros de contenido se registran en `user_content`.
+/// Recursos compartidos por todas las pestañas. Cada vista tiene su propio `UserContentManager`
+/// (ver `build_webview`).
 pub struct Shared {
     pub session: NetworkSession,
-    pub user_content: UserContentManager,
     pub settings: Settings,
 }
 
@@ -92,7 +92,6 @@ impl Shared {
         settings.set_enable_back_forward_navigation_gestures(true);
         Self {
             session,
-            user_content: UserContentManager::new(),
             settings,
         }
     }
@@ -114,6 +113,7 @@ pub struct TabManager {
     permissions: Rc<permissions::Store>,
     places: Rc<Places>,
     pub passwords: Rc<Passwords>,
+    pub blocker: Rc<Blocker>,
     pub(super) session_state: SessionState,
     pub bus: Rc<EventBus>,
     weak: Weak<TabManager>,
@@ -126,7 +126,6 @@ impl TabManager {
         let permissions = Rc::new(permissions::Store::load(data_dir().join("permissions")));
         announce_notification_permissions(permissions.clone());
         let passwords = Passwords::new(data_dir().join("passwords"));
-        passwords.watch(&shared.user_content);
         let mgr = Rc::new_cyclic(|weak| Self {
             tab_view,
             shared,
@@ -135,6 +134,7 @@ impl TabManager {
             permissions,
             places: Rc::new(Places::open(&data_dir().join("places.sqlite"))),
             passwords,
+            blocker: Blocker::new(data_dir()),
             tabs: RefCell::new(Vec::new()),
             session_state: Default::default(),
             home: Rc::new(Tab::new(TabId(0))),
@@ -1217,8 +1217,11 @@ impl TabManager {
 
     /// Construye un WebView con los recursos compartidos y lo conecta a su pestaña.
     fn build_webview(&self, tab: &Rc<Tab>, related: Option<&WebView>) -> WebView {
+        // Its own: scripts and filters differ between tabs (blocker pauses).
+        let content = UserContentManager::new();
+        self.passwords.watch(&content);
         let b = WebView::builder()
-            .user_content_manager(&self.shared.user_content)
+            .user_content_manager(&content)
             .settings(&self.shared.settings);
         // A related view shares the other's network session and rejects being given one.
         let b = match related {
@@ -1226,6 +1229,7 @@ impl TabManager {
             None => b.network_session(&self.shared.session),
         };
         let wv = b.build();
+        self.blocker.attach(&wv, &content, tab.id);
 
         let (weak_m, weak_t) = (self.weak.clone(), Rc::downgrade(tab));
 
