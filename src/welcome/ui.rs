@@ -70,6 +70,8 @@ fn slide_page(slide: &Slide) -> gtk::Box {
 fn license_page() -> (gtk::Box, gtk::ScrolledWindow) {
     let page = gtk::Box::new(gtk::Orientation::Vertical, 12);
     page.set_margin_top(8);
+    page.set_valign(gtk::Align::Center);
+    page.set_vexpand(true);
     page.append(&text(&tr("License"), "cetro-welcome-title"));
     page.append(&text(&tr("Cetro is source-available software. Take a look before you start."), "cetro-welcome-body"));
 
@@ -78,7 +80,9 @@ fn license_page() -> (gtk::Box, gtk::ScrolledWindow) {
     let scroll = gtk::ScrolledWindow::builder()
         .child(&license)
         .hscrollbar_policy(gtk::PolicyType::Never)
-        .vexpand(true)
+        .min_content_height(220)
+        .max_content_height(340)
+        .propagate_natural_height(true)
         .focusable(true)
         .overlay_scrolling(false)
         .build();
