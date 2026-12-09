@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 exec flatpak run \
   --share=network --share=ipc \
-  --socket=wayland --socket=fallback-x11 --device=dri \
+  --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=dri \
   --talk-name=io.github.N3kosempai.hetairos-ai \
   --own-name=io.github.N3koSempai.Cetro \
   --filesystem=home \

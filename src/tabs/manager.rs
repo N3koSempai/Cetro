@@ -818,6 +818,14 @@ impl TabManager {
             });
         }
         {
+            let t = weak_t.clone();
+            tab.speak.connect_clicked(move |button| {
+                if let Some(t) = t.upgrade() {
+                    toggle_speech(&t, button);
+                }
+            });
+        }
+        {
             let (m, t) = (weak_m.clone(), weak_t.clone());
             tab.reader.connect_clicked(move |_| {
                 if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
@@ -1504,4 +1512,28 @@ fn show_logins(tab: &Tab, passwords: &Rc<Passwords>, wv: &WebView, logins: Vec<(
         list.append(&button);
     }
     tab.logins.set_popover(Some(&popover));
+}
+
+/// Starts reading the page of `tab` aloud, or stops if something is being read.
+fn toggle_speech(tab: &Rc<Tab>, button: &gtk::Button) {
+    let speaker = crate::speech::speaker();
+    if speaker.is_active() {
+        speaker.stop();
+        return;
+    }
+    let Some(wv) = tab.webview() else { return };
+    let button = button.clone();
+    glib::spawn_future_local(async move {
+        let text = match wv
+            .evaluate_javascript_future(crate::speech::EXTRACT_SCRIPT, Some(reader::WORLD), None)
+            .await
+        {
+            Ok(v) => v.to_str().to_string(),
+            Err(e) => {
+                eprintln!("[speech] text extraction failed: {e}");
+                String::new()
+            }
+        };
+        speaker.start(&text, &button);
+    });
 }

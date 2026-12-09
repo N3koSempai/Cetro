@@ -54,6 +54,8 @@ pub struct Tab {
     pub reload: gtk::Button,
     /// Modo lectura (solo texto) de la página actual; ver `crate::reader`.
     pub reader: gtk::Button,
+    /// Reads the page aloud with Hetairos AI; see `crate::speech`.
+    pub speak: gtk::Button,
     /// Whether the page is bookmarked; clicking changes it.
     pub star: gtk::Button,
     /// Saved logins of the site, shown only when there are some.
@@ -109,6 +111,7 @@ impl Tab {
         let reload = gtk::Button::from_icon_name("view-refresh-symbolic");
         let reader = gtk::Button::from_icon_name("format-justify-left-symbolic");
         reader.set_tooltip_text(Some(&tr("Reader mode (text only)")));
+        let speak = crate::speech::new_button();
         back.set_tooltip_text(Some(&tr("Back (Alt+←)")));
         forward.set_tooltip_text(Some(&tr("Forward (Alt+→)")));
         reload.set_tooltip_text(Some(&tr("Reload (Ctrl+R)")));
@@ -122,7 +125,7 @@ impl Tab {
             .hexpand(true)
             .placeholder_text(tr("Search the web or type an address"))
             .build();
-        for button in [&back, &forward, &reload, &star, &reader] {
+        for button in [&back, &forward, &reload, &star, &reader, &speak] {
             button.add_css_class("flat");
         }
         nav_row.append(&back);
@@ -134,6 +137,7 @@ impl Tab {
         nav_row.append(&zoom);
         nav_row.append(&logins);
         nav_row.append(&star);
+        nav_row.append(&speak);
         nav_row.append(&reader);
 
         let inputs_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -195,6 +199,7 @@ impl Tab {
             forward,
             reload,
             reader,
+            speak,
             star,
             logins,
             zoom,
@@ -243,7 +248,7 @@ impl Tab {
         if !hero {
             self.inputs.set_margin_top(0);
         }
-        for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader] {
+        for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader, &self.speak] {
             b.set_visible(!hero);
         }
         self.body.set_visible(!hero);

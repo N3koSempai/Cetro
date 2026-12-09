@@ -15,6 +15,8 @@ const INTERFACE: &str = "io.github.N3kosempai.hetairos_ai.LLM";
 /// En CPU o iGPU una respuesta puede tardar minutos.
 const COMPLETE_TIMEOUT_MS: i32 = 10 * 60 * 1000;
 const BUSY_TIMEOUT_MS: i32 = 3000;
+/// A whole text synthesized in one call, on CPU or iGPU.
+const SYNTHESIZE_TIMEOUT_MS: i32 = 10 * 60 * 1000;
 /// Espera a que el usuario responda al diálogo de permiso.
 const ACCESS_TIMEOUT_MS: i32 = 5 * 60 * 1000;
 /// Nombre que Hetairos muestra en ese diálogo.
@@ -85,7 +87,7 @@ fn classify(mut error: glib::Error) -> Error {
         return Error::NotFound;
     }
     if error.matches(gio::DBusError::UnknownMethod) {
-        return Error::Other(tr("This version of Hetairos does not support per-app permission. Update it."));
+        return Error::Other(tr("This version of Hetairos does not support this feature. Update it."));
     }
     if error.matches(gio::DBusError::AccessDenied) {
         // Hetairos distingue los motivos por el comienzo del mensaje.
@@ -168,6 +170,76 @@ pub async fn complete(
         .get::<(String,)>()
         .map(|(text,)| text)
         .ok_or_else(unexpected_reply)
+}
+
+/// What Hetairos sends while it synthesizes (see `SynthesizeStream` in its D-Bus API).
+#[derive(Debug)]
+pub enum SpeechEvent {
+    /// The next bytes of the Ogg Opus file, in order.
+    Audio(Vec<u8>),
+    /// Chunks of text finished out of the total; the first event (0 done) gives the total.
+    Progress { done: u32, total: u32 },
+}
+
+/// `SynthesizeStreamWithToken`: synthesizes `text` and reports every piece to `on_event`
+/// as soon as it is ready, so it can be played while the rest is still being made.
+/// Returns when the last piece was sent. `request_id` names this synthesis for
+/// [`cancel_synthesis`]. The speech engine has its own lock in Hetairos, so no [`Turn`]
+/// is needed and it does not wait for the LLM.
+pub async fn synthesize_stream(
+    text: &str,
+    voice: &str,
+    speed: f64,
+    request_id: &str,
+    on_event: impl Fn(SpeechEvent) + 'static,
+) -> Result<(), Error> {
+    let bus = gio::bus_get_future(gio::BusType::Session)
+        .await
+        .map_err(classify)?;
+    // Subscribed before the call: the first pieces can arrive before its reply.
+    let subscription = bus.subscribe_to_signal(
+        Some(NAME),
+        Some(INTERFACE),
+        None,
+        Some(PATH),
+        Some(request_id),
+        gio::DBusSignalFlags::NONE,
+        move |signal| match signal.signal_name {
+            "SynthesisAudio" => match signal.parameters.get::<(String, Vec<u8>)>() {
+                Some((_, audio)) => on_event(SpeechEvent::Audio(audio)),
+                None => eprintln!("[speech] unreadable SynthesisAudio: {}", signal.parameters.type_()),
+            },
+            "SynthesisProgress" => match signal.parameters.get::<(String, u32, u32)>() {
+                Some((_, done, total)) => on_event(SpeechEvent::Progress { done, total }),
+                None => eprintln!("[speech] unreadable SynthesisProgress: {}", signal.parameters.type_()),
+            },
+            other => eprintln!("[speech] unexpected signal {other}"),
+        },
+    );
+    let result = call_paired(
+        "SynthesizeStreamWithToken",
+        |token| (token, request_id, text, voice, speed).to_variant(),
+        "()",
+        SYNTHESIZE_TIMEOUT_MS,
+    )
+    .await;
+    eprintln!("[speech] call {request_id} finished: {:?}", result.as_ref().map(|_| ()));
+    // The reply and the last signals travel separately: give the signals a moment to
+    // be dispatched before dropping the subscription.
+    glib::timeout_future(Duration::from_millis(100)).await;
+    drop(subscription); // unsubscribes
+    result.map(|_| ())
+}
+
+/// Asks Hetairos to stop a synthesis started by this process, freeing its voice engine.
+pub fn cancel_synthesis(request_id: &str) {
+    let parameters = (request_id,).to_variant();
+    let name = request_id.to_string();
+    glib::spawn_future_local(async move {
+        if let Err(e) = call("CancelSynthesis", Some(&parameters), "()", BUSY_TIMEOUT_MS).await {
+            eprintln!("[speech] could not cancel {name}: {e}");
+        }
+    });
 }
 
 /// Muestra la ventana de Hetairos (arrancándolo si hace falta). No requiere licencia.

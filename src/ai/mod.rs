@@ -1,7 +1,7 @@
 //! Búsqueda con IA: el modelo prepara las búsquedas, se busca en la web, se leen las páginas y
 //! Hetairos responde a partir de ellas (ver docs/busqueda-ia.md).
 
-mod hetairos;
+pub(crate) mod hetairos;
 mod images;
 mod pages;
 mod pairing;

@@ -14,6 +14,7 @@ mod search;
 mod selftest;
 mod session;
 mod settings;
+mod speech;
 mod suggest;
 mod tabs;
 mod theme;

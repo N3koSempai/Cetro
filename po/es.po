@@ -3,33 +3,32 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-05 21:36-0500\n"
+"POT-Creation-Date: 2026-12-08 21:11-0500\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/ai/hetairos.rs:88
-msgid ""
-"This version of Hetairos does not support per-app permission. Update it."
-msgstr "Esta versión de Hetairos no admite el permiso por app. Actualízala."
+#: src/ai/hetairos.rs:90
+msgid "This version of Hetairos does not support this feature. Update it."
+msgstr "Esta versión de Hetairos no admite esta función. Actualízala."
 
-#: src/ai/hetairos.rs:97
+#: src/ai/hetairos.rs:99
 msgid "Access to Hetairos was not allowed. Wait a minute before asking again."
 msgstr ""
 "No se permitió el acceso a Hetairos. Espera un minuto antes de volver a "
 "pedirlo."
 
-#: src/ai/hetairos.rs:102
+#: src/ai/hetairos.rs:104
 msgid "Hetairos did not answer in time or was closed."
 msgstr "Hetairos no respondió a tiempo o se cerró."
 
-#: src/ai/hetairos.rs:114
+#: src/ai/hetairos.rs:116
 msgid "Hetairos returned an unexpected reply."
 msgstr "Hetairos devolvió una respuesta inesperada."
 
-#: src/ai/hetairos.rs:125
+#: src/ai/hetairos.rs:127
 #, rust-format
 msgid "Could not save the Hetairos permission: {error}"
 msgstr "No se pudo guardar el permiso de Hetairos: {error}"
@@ -673,52 +672,52 @@ msgstr "No se puede deshacer."
 msgid "Library"
 msgstr "Biblioteca"
 
-#: src/main.rs:117
+#: src/main.rs:118
 msgid "New tab (Ctrl+T)"
 msgstr "Nueva pestaña (Ctrl+T)"
 
-#: src/main.rs:125 src/tabs/manager.rs:991
+#: src/main.rs:126 src/tabs/manager.rs:999
 msgid "Bookmarks"
 msgstr "Marcadores"
 
-#: src/main.rs:126 src/tabs/manager.rs:1015
+#: src/main.rs:127 src/tabs/manager.rs:1023
 msgid "History"
 msgstr "Historial"
 
-#: src/main.rs:127
+#: src/main.rs:128
 msgid "Reopen closed tab"
 msgstr "Reabrir pestaña cerrada"
 
-#: src/main.rs:128 src/tabs/manager.rs:952
+#: src/main.rs:129 src/tabs/manager.rs:960
 msgid "Passwords"
 msgstr "Contraseñas"
 
-#: src/main.rs:129
+#: src/main.rs:130
 msgid "Forget this site's permissions"
 msgstr "Olvidar los permisos de este sitio"
 
-#: src/main.rs:130 src/settings/ui.rs:17
+#: src/main.rs:131 src/settings/ui.rs:17
 msgid "Settings"
 msgstr "Ajustes"
 
-#: src/main.rs:132
+#: src/main.rs:133
 msgid "Menu"
 msgstr "Menú"
 
-#: src/main.rs:354
+#: src/main.rs:355
 msgid "Quit and cancel the downloads?"
 msgstr "¿Salir y cancelar las descargas?"
 
-#: src/main.rs:355
+#: src/main.rs:356
 #, rust-format
 msgid "Downloads in progress: {n}."
 msgstr "Descargas en curso: {n}."
 
-#: src/main.rs:356
+#: src/main.rs:357
 msgid "Keep downloading"
 msgstr "Seguir descargando"
 
-#: src/main.rs:356 src/welcome/ui.rs:148
+#: src/main.rs:357 src/welcome/ui.rs:151
 msgid "Quit"
 msgstr "Salir"
 
@@ -999,12 +998,55 @@ msgstr "Código fuente"
 msgid "Channel"
 msgstr "Canal"
 
-#: src/settings/ui.rs:201 src/welcome/ui.rs:74
+#: src/settings/ui.rs:201 src/welcome/ui.rs:75
 msgid "License"
 msgstr "Licencia"
 
-#: src/tabs/manager.rs:228 src/tabs/manager.rs:1232 src/tabs/tab.rs:183
-#: src/tabs/tab.rs:334
+#: src/speech/mod.rs:58
+msgid "Hetairos AI is not installed or could not be started."
+msgstr "Hetairos AI no está instalado o no se pudo iniciar."
+
+#: src/speech/mod.rs:59
+msgid "Hetairos AI has no valid license."
+msgstr "Hetairos AI no tiene una licencia válida."
+
+#: src/speech/mod.rs:218
+msgid "There is no text to read on this page."
+msgstr "No hay texto para leer en esta página."
+
+#: src/speech/mod.rs:234
+msgid "Preparing the audio… click to cancel"
+msgstr "Preparando el audio… pulsa para cancelar"
+
+#: src/speech/mod.rs:262
+msgid "Hetairos did not send any audio."
+msgstr "Hetairos no envió ningún audio."
+
+#: src/speech/mod.rs:283 src/speech/mod.rs:350
+msgid "Could not play the audio"
+msgstr "No se pudo reproducir el audio"
+
+#: src/speech/mod.rs:299
+#, rust-format
+msgid "Reading aloud… {percent}% of the text prepared · click to stop"
+msgstr ""
+"Leyendo en voz alta… {percent}% del texto preparado · pulsa para detener"
+
+#: src/speech/mod.rs:301
+#, rust-format
+msgid "Preparing the audio… {percent}% · click to cancel"
+msgstr "Preparando el audio… {percent}% · pulsa para cancelar"
+
+#: src/speech/mod.rs:311
+msgid "Stop reading"
+msgstr "Detener la lectura"
+
+#: src/speech/mod.rs:398
+msgid "Read aloud (uses Hetairos AI)"
+msgstr "Leer en voz alta (usa Hetairos AI)"
+
+#: src/tabs/manager.rs:228 src/tabs/manager.rs:1240 src/tabs/tab.rs:187
+#: src/tabs/tab.rs:339
 msgid "New tab"
 msgstr "Nueva pestaña"
 
@@ -1024,155 +1066,164 @@ msgstr "Pulsa Intro en la barra de búsqueda para reintentar."
 msgid "Web search"
 msgstr "Búsqueda"
 
-#: src/tabs/manager.rs:957
+#: src/tabs/manager.rs:965
 msgid "(no username)"
 msgstr "(sin usuario)"
 
-#: src/tabs/manager.rs:958
+#: src/tabs/manager.rs:966
 msgid "click to copy the password"
 msgstr "clic para copiar la contraseña"
 
-#: src/tabs/manager.rs:962
+#: src/tabs/manager.rs:970
 msgid "Never save"
 msgstr "No guardar nunca"
 
-#: src/tabs/manager.rs:1025
+#: src/tabs/manager.rs:1033
 msgid "Clear all history"
 msgstr "Borrar todo el historial"
 
-#: src/tabs/manager.rs:1280
+#: src/tabs/manager.rs:1288
 msgid "Untitled"
 msgstr "Sin título"
 
-#: src/tabs/manager.rs:1439
+#: src/tabs/manager.rs:1447
 msgid "Could not open the page"
 msgstr "No se pudo abrir la página"
 
-#: src/tabs/manager.rs:1445
+#: src/tabs/manager.rs:1453
 msgid "The connection is not secure"
 msgstr "La conexión no es segura"
 
-#: src/tabs/manager.rs:1447
+#: src/tabs/manager.rs:1455
 #, rust-format
 msgid "The site's certificate {problems}. Nothing has been sent."
 msgstr "El certificado del sitio {problems}. No se ha enviado nada."
 
-#: src/tabs/manager.rs:1457
+#: src/tabs/manager.rs:1465
 msgid "The page was using too much memory."
 msgstr "La página usaba demasiada memoria."
 
-#: src/tabs/manager.rs:1458
+#: src/tabs/manager.rs:1466
 msgid "The process showing the page has closed."
 msgstr "El proceso que mostraba la página se ha cerrado."
 
-#: src/tabs/manager.rs:1461
+#: src/tabs/manager.rs:1469
 msgid "The page has crashed"
 msgstr "La página ha fallado"
 
-#: src/tabs/tab.rs:97
+#: src/tabs/tab.rs:99
 msgid "Ask anything you want to know"
 msgstr "Pregunta lo que quieras saber"
 
-#: src/tabs/tab.rs:99
+#: src/tabs/tab.rs:101
 msgid "Ask"
 msgstr "Preguntar"
 
-#: src/tabs/tab.rs:111
+#: src/tabs/tab.rs:113
 msgid "Reader mode (text only)"
 msgstr "Modo lectura (solo texto)"
 
-#: src/tabs/tab.rs:112
+#: src/tabs/tab.rs:115
 msgid "Back (Alt+←)"
 msgstr "Atrás (Alt+←)"
 
-#: src/tabs/tab.rs:113
+#: src/tabs/tab.rs:116
 msgid "Forward (Alt+→)"
 msgstr "Adelante (Alt+→)"
 
-#: src/tabs/tab.rs:114 src/tabs/tab.rs:280
+#: src/tabs/tab.rs:117 src/tabs/tab.rs:285
 msgid "Reload (Ctrl+R)"
 msgstr "Recargar (Ctrl+R)"
 
-#: src/tabs/tab.rs:116
+#: src/tabs/tab.rs:119
 msgid "Add or remove bookmark (Ctrl+D)"
 msgstr "Añadir o quitar marcador (Ctrl+D)"
 
-#: src/tabs/tab.rs:118
+#: src/tabs/tab.rs:121
 msgid "Fill in a saved password"
 msgstr "Rellenar una contraseña guardada"
 
-#: src/tabs/tab.rs:123
+#: src/tabs/tab.rs:126
 msgid "Search the web or type an address"
 msgstr "Buscar en la web o escribir una dirección"
 
-#: src/tabs/tab.rs:132
+#: src/tabs/tab.rs:135
 msgid "Reset zoom (Ctrl+0)"
 msgstr "Restablecer el zoom (Ctrl+0)"
 
-#: src/tabs/tab.rs:153
+#: src/tabs/tab.rs:157
 msgid "local ai · hetairos · answers with sources"
 msgstr "ia local · hetairos · respuestas con fuentes"
 
-#: src/tabs/tab.rs:278
+#: src/tabs/tab.rs:283
 msgid "Stop"
 msgstr "Detener"
 
-#: src/welcome/ui.rs:24
+#: src/welcome/ui.rs:21
 msgid "Ask your local AI"
 msgstr "Pregunta a tu IA local"
 
-#: src/welcome/ui.rs:25
+#: src/welcome/ui.rs:22
 msgid ""
 "Answers with cited sources, generated on your own computer by Hetairos AI."
-msgstr "Respuestas con fuentes citadas, generadas en tu propio equipo por Hetairos AI."
+msgstr ""
+"Respuestas con fuentes citadas, generadas en tu propio equipo por Hetairos "
+"AI."
 
-#: src/welcome/ui.rs:26
+#: src/welcome/ui.rs:23
 msgid ""
 "Hetairos AI is installed separately; without it Cetro is a regular browser. "
 "Searches go to public SearXNG instances."
-msgstr "Hetairos AI se instala aparte; sin él, Cetro es un navegador normal. Las búsquedas van a instancias públicas de SearXNG."
+msgstr ""
+"Hetairos AI se instala aparte; sin él, Cetro es un navegador normal. Las "
+"búsquedas van a instancias públicas de SearXNG."
 
-#: src/welcome/ui.rs:31
+#: src/welcome/ui.rs:28
 msgid "Browse without ads"
 msgstr "Navega sin anuncios"
 
-#: src/welcome/ui.rs:32
+#: src/welcome/ui.rs:29
 msgid ""
 "A built-in blocker stops ads and trackers. You can pause it whenever a site "
 "needs it."
-msgstr "Un bloqueador integrado frena anuncios y rastreadores. Puedes pausarlo cuando un sitio lo necesite."
+msgstr ""
+"Un bloqueador integrado frena anuncios y rastreadores. Puedes pausarlo "
+"cuando un sitio lo necesite."
 
-#: src/welcome/ui.rs:37
+#: src/welcome/ui.rs:34
 msgid "Read in peace, use less memory"
 msgstr "Lee con calma y gasta menos memoria"
 
-#: src/welcome/ui.rs:38
+#: src/welcome/ui.rs:35
 msgid ""
 "Reader mode keeps only the text of a page, and idle tabs sleep to save "
 "memory."
-msgstr "El modo lectura deja solo el texto de la página, y las pestañas inactivas se duermen para ahorrar memoria."
+msgstr ""
+"El modo lectura deja solo el texto de la página, y las pestañas inactivas se "
+"duermen para ahorrar memoria."
 
-#: src/welcome/ui.rs:75
+#: src/welcome/ui.rs:76
 msgid "Cetro is source-available software. Take a look before you start."
-msgstr "Cetro es software de código disponible. Échale un vistazo antes de empezar."
+msgstr ""
+"Cetro es software de código disponible. Échale un vistazo antes de empezar."
 
-#: src/welcome/ui.rs:145
+#: src/welcome/ui.rs:148
 msgid "Back"
 msgstr "Atrás"
 
-#: src/welcome/ui.rs:146
+#: src/welcome/ui.rs:149
 msgid "Skip"
 msgstr "Saltar"
 
-#: src/welcome/ui.rs:147
+#: src/welcome/ui.rs:150
 msgid "Next"
 msgstr "Siguiente"
 
-#: src/welcome/ui.rs:149
+#: src/welcome/ui.rs:152
 msgid "Accept and start"
 msgstr "Aceptar y empezar"
 
-#: src/welcome/ui.rs:201
+#: src/welcome/ui.rs:206
 #, rust-format
 msgid "Step {step} of {total}"
 msgstr "Paso {step} de {total}"
