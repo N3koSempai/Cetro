@@ -42,6 +42,12 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0" date="2026-12-09" type="development">
+      <description>
+        <p>Alpha: Cetro can now read a page aloud with the voice of Hetairos AI (requires Hetairos AI 5.12 or newer).</p>
+        <p xml:lang="es">Alfa: Cetro ahora puede leer una página en voz alta con la voz de Hetairos AI (requiere Hetairos AI 5.12 o superior).</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-06" type="development">
       <description>
         <p>Alpha: a welcome tour on first start, and a settings dialog to adjust fonts, zoom and the size of the interface.</p>
