@@ -11,6 +11,8 @@ use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
 pub const FONT_SIZES: RangeInclusive<u32> = 9..=32;
+/// The AI search starts with Google, unlike the search bar; SearXNG is its fallback.
+const AI_SEARCH_ENGINE: SearchEngine = SearchEngine::Google;
 /// 0 means no minimum.
 pub const MIN_FONT_SIZES: RangeInclusive<u32> = 0..=32;
 pub const TEXT_SCALES: RangeInclusive<u32> = 80..=200;
@@ -31,8 +33,10 @@ pub struct Preferences {
     pub reduce_motion: bool,
     /// Size of the interface text, in percent.
     pub text_scale: u32,
-    /// Engine of the common search bar. The AI pipeline does not follow it.
+    /// Engine of the common search bar.
     pub search_engine: SearchEngine,
+    /// Engine of the AI search; SearXNG answers when it fails.
+    pub ai_search_engine: SearchEngine,
 }
 
 impl Default for Preferences {
@@ -50,6 +54,7 @@ impl Default for Preferences {
             reduce_motion: false,
             text_scale: 100,
             search_engine: SearchEngine::default(),
+            ai_search_engine: AI_SEARCH_ENGINE,
         }
     }
 }
@@ -77,6 +82,7 @@ impl Preferences {
             reduce_motion: flag("reduce_motion", default.reduce_motion),
             text_scale: number("text_scale", TEXT_SCALES).unwrap_or(default.text_scale),
             search_engine: value["search_engine"].as_str().and_then(SearchEngine::from_id).unwrap_or_default(),
+            ai_search_engine: value["ai_search_engine"].as_str().and_then(SearchEngine::from_id).unwrap_or(default.ai_search_engine),
         }
     }
 
@@ -94,6 +100,7 @@ impl Preferences {
             "reduce_motion": self.reduce_motion,
             "text_scale": self.text_scale,
             "search_engine": self.search_engine.id(),
+            "ai_search_engine": self.ai_search_engine.id(),
         })
         .to_string()
     }
@@ -184,6 +191,7 @@ mod tests {
             smooth_scrolling: false,
             text_scale: 130,
             search_engine: SearchEngine::Ecosia,
+            ai_search_engine: SearchEngine::DuckDuckGo,
             ..Preferences::default()
         };
         assert_eq!(Preferences::parse(&preferences.serialize()), preferences);

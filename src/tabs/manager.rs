@@ -478,6 +478,7 @@ impl TabManager {
         let wv = self.ensure_live(&tab);
         wv.load_html("", Some(AI_PAGE));
         let parent = tab.root.root().and_downcast::<gtk::Window>();
+        let engine = self.settings.get().ai_search_engine;
         let (search, question, tab) = (self.search.clone(), text.trim().to_string(), Rc::downgrade(&tab));
         glib::spawn_future_local(async move {
             // Si la pestaña se cerró, se durmió o navegó a otro sitio, no se sigue.
@@ -491,7 +492,7 @@ impl TabManager {
                     None => false,
                 }
             };
-            crate::ai::answer(search, question, parent, show).await;
+            crate::ai::answer(search, engine, question, parent, show).await;
             if std::env::var_os("CETRO_ASK").is_some() {
                 std::process::exit(0);
             }

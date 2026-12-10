@@ -7,8 +7,10 @@
 //! si lo abandona, la búsqueda termina.
 
 use crate::i18n::{tr, trf, trn, user_language};
+use super::engine::SearchEngine;
 use super::hidden::{HiddenSearch, Page};
 use super::SearchService;
+use soup::prelude::*;
 use crate::ai::Picture;
 use gtk::glib;
 use serde_json::Value;
@@ -52,6 +54,9 @@ impl From<String> for Failure {
 
 /// Búsqueda de imágenes en una instancia que ya respondió. Vacía si no hay o no se puede.
 pub async fn images(base: &str, query: &str, parent: Option<gtk::Window>) -> Vec<Picture> {
+    if base.is_empty() {
+        return Vec::new();
+    }
     glib::timeout_future(PAUSE).await;
     let hidden = HiddenSearch::new();
     let target = format!("{}&language={}&categories=images", super::search_url(base, query), user_language());
@@ -195,6 +200,68 @@ fn log(base: &str, page: &Page, hits: usize) {
     }
 }
 
+/// Results of Google that go through its own redirect, at most.
+const MAX_REDIRECTS: usize = 10;
+
+/// Whether `url` is one of Google's redirects, which hide the address of the result.
+fn is_redirect(url: &str) -> bool {
+    let Ok(uri) = glib::Uri::parse(url, glib::UriFlags::NONE) else { return false };
+    uri.host().is_some_and(|h| h.starts_with("www.google.")) && matches!(uri.path().as_str(), "/goto" | "/url")
+}
+
+/// Where a redirect points to, asked without following it and without cookies.
+async fn destination(session: &soup::Session, url: &str) -> Option<String> {
+    let message = soup::Message::new("GET", url).ok()?;
+    message.add_flags(soup::MessageFlags::NO_REDIRECT);
+    session.send_future(&message, glib::Priority::DEFAULT).await.ok()?;
+    let location = message.response_headers()?.one("Location")?.to_string();
+    (location.starts_with("https://") || location.starts_with("http://")).then_some(location)
+}
+
+/// Replaces the redirects with their destination, dropping those that do not give one.
+async fn resolve(hits: Vec<Hit>) -> Vec<Hit> {
+    let session = soup::Session::new();
+    session.set_timeout(8);
+    let pending: Vec<_> = hits
+        .into_iter()
+        .take(MAX_REDIRECTS)
+        .map(|mut hit| {
+            let session = session.clone();
+            glib::spawn_future_local(async move {
+                if is_redirect(&hit.url) {
+                    hit.url = destination(&session, &hit.url).await?;
+                }
+                Some(hit)
+            })
+        })
+        .collect();
+    let mut out = Vec::new();
+    for task in pending {
+        if let Ok(Some(hit)) = task.await {
+            out.push(hit);
+        }
+    }
+    out
+}
+
+/// One search in an engine other than SearXNG. A check is shown to the person. `None` when it gives
+/// nothing usable (check not completed, no results, or a page that could not be read).
+pub async fn direct(engine: SearchEngine, query: &str, parent: Option<gtk::Window>) -> Option<Vec<Hit>> {
+    let mut target = engine.url(query)?;
+    if engine == SearchEngine::Google {
+        target.push_str(&format!("&hl={}", user_language()));
+    }
+    let hidden = HiddenSearch::for_engines();
+    let mut page = hidden.load(&target).await;
+    if page.captcha {
+        page = hidden.solve(&target, parent.as_ref()).await?;
+    }
+    let hits = relevant(&page, query);
+    log(engine.name(), &page, hits.len());
+    let hits = resolve(hits).await;
+    (!hits.is_empty()).then_some(hits)
+}
+
 pub async fn search(
     service: &Rc<SearchService>,
     query: &str,
@@ -278,6 +345,14 @@ pub async fn search(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_googles_redirects_are_resolved() {
+        assert!(is_redirect("https://www.google.com/goto?url=abc"));
+        assert!(is_redirect("https://www.google.es/url?q=abc"));
+        assert!(!is_redirect("https://example.org/goto?url=abc"));
+        assert!(!is_redirect("https://www.google.com/maps"));
+    }
 
     #[test]
     fn pagina_vacia_con_motores_caidos_es_fallo() {

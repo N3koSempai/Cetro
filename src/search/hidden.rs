@@ -1,4 +1,5 @@
-//! Resultados de SearXNG leídos con un `WebView` oculto (las instancias públicas rechazan clientes HTTP).
+//! Resultados de un buscador leídos con un `WebView` oculto (las instancias públicas de SearXNG
+//! rechazan clientes HTTP).
 //!
 //! El WebView no se añade a ninguna ventana, usa una sesión efímera propia (sin las cookies del
 //! usuario) y el User-Agent real de WebKit. No interactúa con la página: si hay un CAPTCHA, se
@@ -14,7 +15,9 @@ use std::time::{Duration, Instant};
 use webkit6::prelude::*;
 use webkit6::{NetworkSession, PolicyDecisionType, ResponsePolicyDecision, Settings, WebView};
 
-use super::{EXTRACT_SCRIPT as SCRIPT, EXTRACT_WORLD as WORLD};
+use super::{EXTRACT_SCRIPT, EXTRACT_WORLD as WORLD};
+
+const ENGINES_SCRIPT: &str = include_str!("extract_engines.js");
 const TIMEOUT: Duration = Duration::from_secs(15);
 const POLL: Duration = Duration::from_millis(500);
 /// Sondeos seguidos sin cargar ni resultados antes de rendirse (6 s): da margen a desafíos con redirección.
@@ -48,11 +51,22 @@ pub struct Page {
 pub struct HiddenSearch {
     webview: WebView,
     status: Rc<Cell<Option<u32>>>,
+    /// What reads the results page.
+    script: &'static str,
 }
 
 impl HiddenSearch {
     /// Al soltar el valor se libera el WebView y su proceso web.
     pub fn new() -> Self {
+        Self::reading(EXTRACT_SCRIPT)
+    }
+
+    /// For the engines other than SearXNG.
+    pub fn for_engines() -> Self {
+        Self::reading(ENGINES_SCRIPT)
+    }
+
+    fn reading(script: &'static str) -> Self {
         let settings = Settings::new();
         // Solo hace falta el DOM.
         settings.set_auto_load_images(false);
@@ -73,7 +87,7 @@ impl HiddenSearch {
             }
             false
         });
-        Self { webview, status }
+        Self { webview, status, script }
     }
 
     /// Carga `url` y espera a que aparezcan resultados. Sin resultados, `items` queda vacío.
@@ -199,7 +213,7 @@ impl HiddenSearch {
     async fn extract(&self) -> Option<Value> {
         let value = self
             .webview
-            .evaluate_javascript_future(SCRIPT, Some(WORLD), None)
+            .evaluate_javascript_future(self.script, Some(WORLD), None)
             .await
             .ok()?;
         serde_json::from_str(&value.to_str()).ok()

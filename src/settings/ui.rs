@@ -69,19 +69,32 @@ fn choice(
     row
 }
 
+fn engine_choice(
+    group: &adw::PreferencesGroup,
+    title: &str,
+    current: SearchEngine,
+    changed: impl Fn(SearchEngine) + 'static,
+) -> adw::ComboRow {
+    let names: Vec<&str> = SearchEngine::ALL.iter().map(|e| e.name()).collect();
+    let position = SearchEngine::ALL.iter().position(|e| *e == current).unwrap_or(0);
+    choice(group, title, &names, position, move |i| changed(SearchEngine::ALL[i]))
+}
+
 fn browser_page(manager: &Rc<TabManager>, window: &adw::ApplicationWindow) -> adw::PreferencesPage {
     let page = page(&tr("Browser"), "web-browser-symbolic");
 
     let search = group(&page, &tr("Search"));
-    let current = manager.settings.get().search_engine;
-    let names: Vec<&str> = SearchEngine::ALL.iter().map(|e| e.name()).collect();
-    let position = SearchEngine::ALL.iter().position(|e| *e == current).unwrap_or(0);
+    let preferences = manager.settings.get();
     let m = manager.clone();
-    let engine = choice(&search, &tr("Search engine"), &names, position, move |i| {
-        let picked = SearchEngine::ALL[i];
-        m.change_settings(|p| p.search_engine = picked);
+    let bar = engine_choice(&search, &tr("Search engine"), preferences.search_engine, move |picked| {
+        m.change_settings(|p| p.search_engine = picked)
     });
-    engine.set_subtitle(&tr("Used by the search bar. Hetairos AI always searches with SearXNG."));
+    bar.set_subtitle(&tr("Used by the search bar."));
+    let m = manager.clone();
+    let ai = engine_choice(&search, &tr("Search engine for Hetairos AI"), preferences.ai_search_engine, move |picked| {
+        m.change_settings(|p| p.ai_search_engine = picked)
+    });
+    ai.set_subtitle(&tr("If it fails, SearXNG is used."));
 
     let tabs = group(&page, &tr("Tabs"));
     let m = manager.clone();

@@ -15,6 +15,7 @@ use crate::search::web::{self, Found, Hit};
 pub use hetairos::Error as HetairosError;
 pub use images::Picture;
 use gtk::glib;
+use crate::search::engine::SearchEngine;
 use crate::search::SearchService;
 use std::rc::Rc;
 use std::time::Instant;
@@ -104,6 +105,7 @@ fn log(message: &str) {
 /// la quiere (pestaña cerrada o en otra dirección): entonces no se sigue.
 pub async fn answer(
     search: Rc<SearchService>,
+    mut engine: SearchEngine,
     question: String,
     parent: Option<gtk::Window>,
     show: impl Fn(&str) -> bool,
@@ -149,7 +151,7 @@ pub async fn answer(
     }
     let label = trn("Search", "Searches", queries.len());
     let listed: Vec<String> = queries.iter().map(|q| trf("“{query}”", &[("query", q)])).collect();
-    let searched = format!("{label}: {}", listed.join(" · "));
+    let mut searched = format!("{label}: {}", listed.join(" · "));
 
     // One after another, with a pause: the instances are volunteer servers.
     let started = Instant::now();
@@ -171,6 +173,20 @@ pub async fn answer(
         }
         if i > 0 {
             glib::timeout_future(web::PAUSE).await;
+        }
+        if engine != SearchEngine::SearXng {
+            if let Some(hits) = web::direct(engine, search_query, parent.clone()).await {
+                lists.push(hits.clone());
+                // The picture search is SearXNG's, whatever found the sources.
+                let instance = search.pick(&[]).unwrap_or_default();
+                first.get_or_insert_with(|| (search_query.clone(), Found { hits, instance, abandoned: false }));
+                continue;
+            }
+            // Not asked again for this question, so a refused check does not come back.
+            searched.push_str(" · ");
+            searched.push_str(&trf("{engine} did not answer, SearXNG was used", &[("engine", engine.name())]));
+            log(&format!("{} gave nothing, falling back to SearXNG", engine.name()));
+            engine = SearchEngine::SearXng;
         }
         let abandoned = match web::search(&search, search_query, parent.clone()).await {
             Ok(found) => {

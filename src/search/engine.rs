@@ -1,6 +1,6 @@
-//! The engines the common search bar can use. SearXNG goes through the rotation of public instances
+//! The engines the common search bar and the AI search can use. SearXNG goes through the rotation of public instances
 //! (`SearchService`); the others are one fixed address and any check they ask for is left to the person.
-//! The AI pipeline ignores this choice and always uses SearXNG.
+//! The AI search has its own choice and falls back to SearXNG.
 
 use crate::i18n::n_;
 

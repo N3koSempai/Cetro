@@ -23,7 +23,7 @@ fn slides() -> Vec<Slide> {
             title: tr("Ask your local AI"),
             body: tr("Answers with cited sources, generated on your own computer by Hetairos AI."),
             note: Some(tr("Hetairos AI is installed separately; without it Cetro is a regular browser. \
-                           AI searches go to public SearXNG instances.")),
+                           AI searches go to Google, or to public SearXNG instances if it fails.")),
         },
         Slide {
             icon: Some("security-high-symbolic"),
