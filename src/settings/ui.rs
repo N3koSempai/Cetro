@@ -2,6 +2,7 @@
 
 use super::{FONT_SIZES, MIN_FONT_SIZES, TEXT_SCALES};
 use crate::i18n::{tr, trf};
+use crate::search::engine::SearchEngine;
 use crate::tabs::TabManager;
 use crate::zoom;
 use adw::prelude::*;
@@ -72,9 +73,15 @@ fn browser_page(manager: &Rc<TabManager>, window: &adw::ApplicationWindow) -> ad
     let page = page(&tr("Browser"), "web-browser-symbolic");
 
     let search = group(&page, &tr("Search"));
-    let engine = choice(&search, &tr("Search engine"), &["SearXNG"], 0, |_| {});
-    engine.set_subtitle(&tr("Public instances. Other engines are not available yet."));
-    engine.set_sensitive(false);
+    let current = manager.settings.get().search_engine;
+    let names: Vec<&str> = SearchEngine::ALL.iter().map(|e| e.name()).collect();
+    let position = SearchEngine::ALL.iter().position(|e| *e == current).unwrap_or(0);
+    let m = manager.clone();
+    let engine = choice(&search, &tr("Search engine"), &names, position, move |i| {
+        let picked = SearchEngine::ALL[i];
+        m.change_settings(|p| p.search_engine = picked);
+    });
+    engine.set_subtitle(&tr("Used by the search bar. Hetairos AI always searches with SearXNG."));
 
     let tabs = group(&page, &tr("Tabs"));
     let m = manager.clone();

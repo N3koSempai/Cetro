@@ -3,6 +3,7 @@
 
 pub mod ui;
 
+use crate::search::engine::SearchEngine;
 use crate::zoom;
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -30,6 +31,8 @@ pub struct Preferences {
     pub reduce_motion: bool,
     /// Size of the interface text, in percent.
     pub text_scale: u32,
+    /// Engine of the common search bar. The AI pipeline does not follow it.
+    pub search_engine: SearchEngine,
 }
 
 impl Default for Preferences {
@@ -46,6 +49,7 @@ impl Default for Preferences {
             smooth_scrolling: true,
             reduce_motion: false,
             text_scale: 100,
+            search_engine: SearchEngine::default(),
         }
     }
 }
@@ -72,6 +76,7 @@ impl Preferences {
             smooth_scrolling: flag("smooth_scrolling", default.smooth_scrolling),
             reduce_motion: flag("reduce_motion", default.reduce_motion),
             text_scale: number("text_scale", TEXT_SCALES).unwrap_or(default.text_scale),
+            search_engine: value["search_engine"].as_str().and_then(SearchEngine::from_id).unwrap_or_default(),
         }
     }
 
@@ -88,6 +93,7 @@ impl Preferences {
             "smooth_scrolling": self.smooth_scrolling,
             "reduce_motion": self.reduce_motion,
             "text_scale": self.text_scale,
+            "search_engine": self.search_engine.id(),
         })
         .to_string()
     }
@@ -123,6 +129,10 @@ impl Store {
 
     pub fn change(&self, change: impl FnOnce(&mut Preferences)) {
         change(&mut self.preferences.borrow_mut());
+        if let Some(dir) = self.file.parent() {
+            // The first run saves before anything else created the folder.
+            let _ = std::fs::create_dir_all(dir);
+        }
         let temporary = self.file.with_extension("tmp");
         let text = self.preferences.borrow().serialize();
         let written = std::fs::write(&temporary, text).and_then(|()| std::fs::rename(&temporary, &self.file));
@@ -173,11 +183,12 @@ mod tests {
             zoom: 1.2,
             smooth_scrolling: false,
             text_scale: 130,
+            search_engine: SearchEngine::Ecosia,
             ..Preferences::default()
         };
         assert_eq!(Preferences::parse(&preferences.serialize()), preferences);
         assert_eq!(Preferences::parse("not json"), Preferences::default());
-        let junk = r#"{"sans":"","font_size":500,"zoom":7.5,"text_scale":-1,"caret_browsing":"yes"}"#;
+        let junk = r#"{"sans":"","font_size":500,"zoom":7.5,"text_scale":-1,"caret_browsing":"yes","search_engine":"bing"}"#;
         assert_eq!(Preferences::parse(junk), Preferences::default());
     }
 }

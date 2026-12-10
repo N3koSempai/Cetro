@@ -92,12 +92,13 @@ fn start(app: &adw::Application, address: Option<String>) -> Rc<Instance> {
     match welcome::pending(&data_dir) {
         Some(pending) => {
             // The saved text size applies here too.
-            settings::Store::load(data_dir.join("settings.json")).apply_interface();
+            let store = Rc::new(settings::Store::load(data_dir.join("settings.json")));
+            store.apply_interface();
             let accepted = move || {
                 welcome::accept(&data_dir);
                 browse();
             };
-            window.set_content(Some(&welcome::ui::build(&window, pending, accepted)));
+            window.set_content(Some(&welcome::ui::build(&window, pending, store, accepted)));
             window.present();
         }
         None => {

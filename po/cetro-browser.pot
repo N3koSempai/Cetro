@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-08 21:11-0500\n"
+"POT-Creation-Date: 2026-12-09 23:52-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -64,7 +64,7 @@ msgstr ""
 msgid "Preparing the search: waiting for Hetairos to be free…"
 msgstr ""
 
-#: src/ai/mod.rs:150 src/settings/ui.rs:74
+#: src/ai/mod.rs:150 src/settings/ui.rs:75
 msgid "Search"
 msgid_plural "Searches"
 msgstr[0] ""
@@ -219,7 +219,7 @@ msgstr ""
 msgid "answered {status}"
 msgstr ""
 
-#: src/blocker/lists.rs:150 src/search/mod.rs:132
+#: src/blocker/lists.rs:150 src/search/mod.rs:133
 msgid "response too large"
 msgstr ""
 
@@ -318,7 +318,7 @@ msgstr ""
 msgid "Pause on this site"
 msgstr ""
 
-#: src/blocker/ui.rs:171 src/settings/ui.rs:88
+#: src/blocker/ui.rs:171 src/settings/ui.rs:95
 msgid "Blocker"
 msgstr ""
 
@@ -671,52 +671,52 @@ msgstr ""
 msgid "Library"
 msgstr ""
 
-#: src/main.rs:118
+#: src/main.rs:119
 msgid "New tab (Ctrl+T)"
 msgstr ""
 
-#: src/main.rs:126 src/tabs/manager.rs:999
+#: src/main.rs:127 src/tabs/manager.rs:1003
 msgid "Bookmarks"
 msgstr ""
 
-#: src/main.rs:127 src/tabs/manager.rs:1023
+#: src/main.rs:128 src/tabs/manager.rs:1027
 msgid "History"
 msgstr ""
 
-#: src/main.rs:128
+#: src/main.rs:129
 msgid "Reopen closed tab"
 msgstr ""
 
-#: src/main.rs:129 src/tabs/manager.rs:960
+#: src/main.rs:130 src/tabs/manager.rs:964
 msgid "Passwords"
 msgstr ""
 
-#: src/main.rs:130
+#: src/main.rs:131
 msgid "Forget this site's permissions"
 msgstr ""
 
-#: src/main.rs:131 src/settings/ui.rs:17
+#: src/main.rs:132 src/settings/ui.rs:18
 msgid "Settings"
 msgstr ""
 
-#: src/main.rs:133
+#: src/main.rs:134
 msgid "Menu"
 msgstr ""
 
-#: src/main.rs:355
+#: src/main.rs:356
 msgid "Quit and cancel the downloads?"
 msgstr ""
 
-#: src/main.rs:356
+#: src/main.rs:357
 #, rust-format
 msgid "Downloads in progress: {n}."
 msgstr ""
 
-#: src/main.rs:357
+#: src/main.rs:358
 msgid "Keep downloading"
 msgstr ""
 
-#: src/main.rs:357 src/welcome/ui.rs:151
+#: src/main.rs:358 src/welcome/ui.rs:192
 msgid "Quit"
 msgstr ""
 
@@ -827,6 +827,22 @@ msgid ""
 "keep browsing {site}."
 msgstr ""
 
+#: src/search/engine.rs:48
+msgid "Public instances, no tracking. Recommended."
+msgstr ""
+
+#: src/search/engine.rs:49
+msgid "Private, but it may ask you to solve a check."
+msgstr ""
+
+#: src/search/engine.rs:50
+msgid "Plants trees with its income. It may ask for a check."
+msgstr ""
+
+#: src/search/engine.rs:51
+msgid "The most complete results, but it tracks your searches."
+msgstr ""
+
 #: src/search/hidden.rs:132
 #, rust-format
 msgid "Verification for {host}"
@@ -845,12 +861,12 @@ msgstr ""
 msgid "no instance meets the requirements"
 msgstr ""
 
-#: src/search/mod.rs:129
+#: src/search/mod.rs:130
 #, rust-format
 msgid "searx.space answered {status}"
 msgstr ""
 
-#: src/search/web.rs:205 src/tabs/manager.rs:368
+#: src/search/web.rs:205 src/tabs/manager.rs:372
 #, rust-format
 msgid "Could not get the list of instances: {error}"
 msgstr ""
@@ -874,124 +890,124 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/settings/ui.rs:72
+#: src/settings/ui.rs:73
 msgid "Browser"
 msgstr ""
 
-#: src/settings/ui.rs:75
+#: src/settings/ui.rs:80
 msgid "Search engine"
 msgstr ""
 
-#: src/settings/ui.rs:76
-msgid "Public instances. Other engines are not available yet."
+#: src/settings/ui.rs:84
+msgid "Used by the search bar. Hetairos AI always searches with SearXNG."
 msgstr ""
 
-#: src/settings/ui.rs:79
+#: src/settings/ui.rs:86
 msgid "Tabs"
 msgstr ""
 
-#: src/settings/ui.rs:81
+#: src/settings/ui.rs:88
 msgid "Restore tabs on startup"
 msgstr ""
 
-#: src/settings/ui.rs:83
+#: src/settings/ui.rs:90
 msgid "Privacy"
 msgstr ""
 
-#: src/settings/ui.rs:85
+#: src/settings/ui.rs:92
 msgid "Offer to save passwords"
 msgstr ""
 
-#: src/settings/ui.rs:106
+#: src/settings/ui.rs:113
 msgid "Default"
 msgstr ""
 
-#: src/settings/ui.rs:128
+#: src/settings/ui.rs:135
 msgid "Interface"
 msgstr ""
 
-#: src/settings/ui.rs:141
+#: src/settings/ui.rs:148
 msgid "Fonts of web pages"
 msgstr ""
 
-#: src/settings/ui.rs:142
+#: src/settings/ui.rs:149
 msgid "Used where a page does not choose its own."
 msgstr ""
 
-#: src/settings/ui.rs:144
+#: src/settings/ui.rs:151
 msgid "Sans-serif font"
 msgstr ""
 
-#: src/settings/ui.rs:146
+#: src/settings/ui.rs:153
 msgid "Serif font"
 msgstr ""
 
-#: src/settings/ui.rs:148
+#: src/settings/ui.rs:155
 msgid "Monospace font"
 msgstr ""
 
-#: src/settings/ui.rs:153
+#: src/settings/ui.rs:160
 msgid "Font size"
 msgstr ""
 
-#: src/settings/ui.rs:157
+#: src/settings/ui.rs:164
 msgid "Minimum font size"
 msgstr ""
 
-#: src/settings/ui.rs:161
+#: src/settings/ui.rs:168
 msgid "Zoom"
 msgstr ""
 
-#: src/settings/ui.rs:166
+#: src/settings/ui.rs:173
 msgid "Default zoom"
 msgstr ""
 
-#: src/settings/ui.rs:171
+#: src/settings/ui.rs:178
 msgid "Sites you have zoomed keep their own level."
 msgstr ""
 
-#: src/settings/ui.rs:173
+#: src/settings/ui.rs:180
 msgid "Zoom text only"
 msgstr ""
 
-#: src/settings/ui.rs:177
+#: src/settings/ui.rs:184
 msgid "Accessibility"
 msgstr ""
 
-#: src/settings/ui.rs:179
+#: src/settings/ui.rs:186
 msgid "Interface text size (%)"
 msgstr ""
 
-#: src/settings/ui.rs:183
+#: src/settings/ui.rs:190
 msgid "Reduce interface animations"
 msgstr ""
 
-#: src/settings/ui.rs:187
+#: src/settings/ui.rs:194
 msgid "Browse with a text cursor"
 msgstr ""
 
-#: src/settings/ui.rs:191
+#: src/settings/ui.rs:198
 msgid "Smooth scrolling"
 msgstr ""
 
-#: src/settings/ui.rs:198
+#: src/settings/ui.rs:205
 msgid "About"
 msgstr ""
 
-#: src/settings/ui.rs:200
+#: src/settings/ui.rs:207
 #, rust-format
 msgid "Version {version}"
 msgstr ""
 
-#: src/settings/ui.rs:201
+#: src/settings/ui.rs:208
 msgid "Source code"
 msgstr ""
 
-#: src/settings/ui.rs:201
+#: src/settings/ui.rs:208
 msgid "Channel"
 msgstr ""
 
-#: src/settings/ui.rs:201 src/welcome/ui.rs:75
+#: src/settings/ui.rs:208 src/welcome/ui.rs:110
 msgid "License"
 msgstr ""
 
@@ -1015,91 +1031,91 @@ msgstr ""
 msgid "Hetairos did not send any audio."
 msgstr ""
 
-#: src/speech/mod.rs:283 src/speech/mod.rs:350
+#: src/speech/mod.rs:287 src/speech/mod.rs:354
 msgid "Could not play the audio"
 msgstr ""
 
-#: src/speech/mod.rs:299
+#: src/speech/mod.rs:303
 #, rust-format
 msgid "Reading aloud… {percent}% of the text prepared · click to stop"
 msgstr ""
 
-#: src/speech/mod.rs:301
+#: src/speech/mod.rs:305
 #, rust-format
 msgid "Preparing the audio… {percent}% · click to cancel"
 msgstr ""
 
-#: src/speech/mod.rs:311
+#: src/speech/mod.rs:315
 msgid "Stop reading"
 msgstr ""
 
-#: src/speech/mod.rs:398
+#: src/speech/mod.rs:402
 msgid "Read aloud (uses Hetairos AI)"
 msgstr ""
 
-#: src/tabs/manager.rs:228 src/tabs/manager.rs:1240 src/tabs/tab.rs:187
+#: src/tabs/manager.rs:228 src/tabs/manager.rs:1244 src/tabs/tab.rs:187
 #: src/tabs/tab.rs:339
 msgid "New tab"
 msgstr ""
 
-#: src/tabs/manager.rs:357
+#: src/tabs/manager.rs:361
 msgid "Getting search instances from searx.space…"
 msgstr ""
 
-#: src/tabs/manager.rs:388
+#: src/tabs/manager.rs:392
 msgid "No available search instance has answered."
 msgstr ""
 
-#: src/tabs/manager.rs:450
+#: src/tabs/manager.rs:454
 msgid "Press Enter in the search bar to try again."
 msgstr ""
 
-#: src/tabs/manager.rs:459
+#: src/tabs/manager.rs:463
 msgid "Web search"
 msgstr ""
 
-#: src/tabs/manager.rs:965
+#: src/tabs/manager.rs:969
 msgid "(no username)"
 msgstr ""
 
-#: src/tabs/manager.rs:966
+#: src/tabs/manager.rs:970
 msgid "click to copy the password"
 msgstr ""
 
-#: src/tabs/manager.rs:970
+#: src/tabs/manager.rs:974
 msgid "Never save"
 msgstr ""
 
-#: src/tabs/manager.rs:1033
+#: src/tabs/manager.rs:1037
 msgid "Clear all history"
 msgstr ""
 
-#: src/tabs/manager.rs:1288
+#: src/tabs/manager.rs:1292
 msgid "Untitled"
 msgstr ""
 
-#: src/tabs/manager.rs:1447
+#: src/tabs/manager.rs:1451
 msgid "Could not open the page"
 msgstr ""
 
-#: src/tabs/manager.rs:1453
+#: src/tabs/manager.rs:1457
 msgid "The connection is not secure"
 msgstr ""
 
-#: src/tabs/manager.rs:1455
+#: src/tabs/manager.rs:1459
 #, rust-format
 msgid "The site's certificate {problems}. Nothing has been sent."
 msgstr ""
 
-#: src/tabs/manager.rs:1465
+#: src/tabs/manager.rs:1469
 msgid "The page was using too much memory."
 msgstr ""
 
-#: src/tabs/manager.rs:1466
+#: src/tabs/manager.rs:1470
 msgid "The process showing the page has closed."
 msgstr ""
 
-#: src/tabs/manager.rs:1469
+#: src/tabs/manager.rs:1473
 msgid "The page has crashed"
 msgstr ""
 
@@ -1151,62 +1167,71 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: src/welcome/ui.rs:21
+#: src/welcome/ui.rs:23
 msgid "Ask your local AI"
 msgstr ""
 
-#: src/welcome/ui.rs:22
+#: src/welcome/ui.rs:24
 msgid ""
 "Answers with cited sources, generated on your own computer by Hetairos AI."
 msgstr ""
 
-#: src/welcome/ui.rs:23
+#: src/welcome/ui.rs:25
 msgid ""
 "Hetairos AI is installed separately; without it Cetro is a regular browser. "
-"Searches go to public SearXNG instances."
+"AI searches go to public SearXNG instances."
 msgstr ""
 
-#: src/welcome/ui.rs:28
+#: src/welcome/ui.rs:30
 msgid "Browse without ads"
 msgstr ""
 
-#: src/welcome/ui.rs:29
+#: src/welcome/ui.rs:31
 msgid ""
 "A built-in blocker stops ads and trackers. You can pause it whenever a site "
 "needs it."
 msgstr ""
 
-#: src/welcome/ui.rs:34
+#: src/welcome/ui.rs:36
 msgid "Read in peace, use less memory"
 msgstr ""
 
-#: src/welcome/ui.rs:35
+#: src/welcome/ui.rs:37
 msgid ""
 "Reader mode keeps only the text of a page, and idle tabs sleep to save "
 "memory."
 msgstr ""
 
 #: src/welcome/ui.rs:76
+msgid "Choose your search engine"
+msgstr ""
+
+#: src/welcome/ui.rs:77
+msgid ""
+"It answers what you type in the search bar. You can change it in Settings."
+msgstr ""
+
+#: src/welcome/ui.rs:111
 msgid "Cetro is source-available software. Take a look before you start."
 msgstr ""
 
-#: src/welcome/ui.rs:148
+#: src/welcome/ui.rs:189
 msgid "Back"
 msgstr ""
 
-#: src/welcome/ui.rs:149
+#: src/welcome/ui.rs:190
 msgid "Skip"
 msgstr ""
 
-#: src/welcome/ui.rs:150
+#: src/welcome/ui.rs:191
 msgid "Next"
 msgstr ""
 
-#: src/welcome/ui.rs:152
+#: src/welcome/ui.rs:193
 msgid "Accept and start"
 msgstr ""
 
-#: src/welcome/ui.rs:206
+#: src/welcome/ui.rs:247
 #, rust-format
 msgid "Step {step} of {total}"
 msgstr ""

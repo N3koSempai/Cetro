@@ -331,7 +331,11 @@ impl TabManager {
                 tab.typed.set(true);
                 self.ensure_live(&tab).load_uri(&uri);
             }
-            Input::Search(query) => self.start_search(&tab, query),
+            Input::Search(query) => match self.settings.get().search_engine.url(&query) {
+                // A fixed engine: no instances to rotate, and a check is for the person to solve.
+                Some(uri) => self.ensure_live(&tab).load_uri(&uri),
+                None => self.start_search(&tab, query),
+            },
         }
         // The keyboard belongs to the page from here on.
         if let Some(wv) = tab.webview() {

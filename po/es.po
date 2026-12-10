@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-08 21:11-0500\n"
+"POT-Creation-Date: 2026-12-09 23:52-0500\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -58,7 +58,7 @@ msgstr "Si Hetairos pide permiso, responde en su diálogo…"
 msgid "Preparing the search: waiting for Hetairos to be free…"
 msgstr "Preparando la búsqueda: esperando a que Hetairos quede libre…"
 
-#: src/ai/mod.rs:150 src/settings/ui.rs:74
+#: src/ai/mod.rs:150 src/settings/ui.rs:75
 msgid "Search"
 msgid_plural "Searches"
 msgstr[0] "Búsqueda"
@@ -219,7 +219,7 @@ msgstr "sin cabeceras"
 msgid "answered {status}"
 msgstr "respondió {status}"
 
-#: src/blocker/lists.rs:150 src/search/mod.rs:132
+#: src/blocker/lists.rs:150 src/search/mod.rs:133
 msgid "response too large"
 msgstr "respuesta demasiado grande"
 
@@ -318,7 +318,7 @@ msgstr "Pausar en {site}"
 msgid "Pause on this site"
 msgstr "Pausar en este sitio"
 
-#: src/blocker/ui.rs:171 src/settings/ui.rs:88
+#: src/blocker/ui.rs:171 src/settings/ui.rs:95
 msgid "Blocker"
 msgstr "Bloqueador"
 
@@ -672,52 +672,52 @@ msgstr "No se puede deshacer."
 msgid "Library"
 msgstr "Biblioteca"
 
-#: src/main.rs:118
+#: src/main.rs:119
 msgid "New tab (Ctrl+T)"
 msgstr "Nueva pestaña (Ctrl+T)"
 
-#: src/main.rs:126 src/tabs/manager.rs:999
+#: src/main.rs:127 src/tabs/manager.rs:1003
 msgid "Bookmarks"
 msgstr "Marcadores"
 
-#: src/main.rs:127 src/tabs/manager.rs:1023
+#: src/main.rs:128 src/tabs/manager.rs:1027
 msgid "History"
 msgstr "Historial"
 
-#: src/main.rs:128
+#: src/main.rs:129
 msgid "Reopen closed tab"
 msgstr "Reabrir pestaña cerrada"
 
-#: src/main.rs:129 src/tabs/manager.rs:960
+#: src/main.rs:130 src/tabs/manager.rs:964
 msgid "Passwords"
 msgstr "Contraseñas"
 
-#: src/main.rs:130
+#: src/main.rs:131
 msgid "Forget this site's permissions"
 msgstr "Olvidar los permisos de este sitio"
 
-#: src/main.rs:131 src/settings/ui.rs:17
+#: src/main.rs:132 src/settings/ui.rs:18
 msgid "Settings"
 msgstr "Ajustes"
 
-#: src/main.rs:133
+#: src/main.rs:134
 msgid "Menu"
 msgstr "Menú"
 
-#: src/main.rs:355
+#: src/main.rs:356
 msgid "Quit and cancel the downloads?"
 msgstr "¿Salir y cancelar las descargas?"
 
-#: src/main.rs:356
+#: src/main.rs:357
 #, rust-format
 msgid "Downloads in progress: {n}."
 msgstr "Descargas en curso: {n}."
 
-#: src/main.rs:357
+#: src/main.rs:358
 msgid "Keep downloading"
 msgstr "Seguir descargando"
 
-#: src/main.rs:357 src/welcome/ui.rs:151
+#: src/main.rs:358 src/welcome/ui.rs:192
 msgid "Quit"
 msgstr "Salir"
 
@@ -830,6 +830,22 @@ msgstr ""
 "El modo lectura funciona con páginas de texto (noticias, blogs, "
 "documentación). Vuelve atrás para seguir en {site}."
 
+#: src/search/engine.rs:48
+msgid "Public instances, no tracking. Recommended."
+msgstr "Instancias públicas, sin rastreo. Recomendado."
+
+#: src/search/engine.rs:49
+msgid "Private, but it may ask you to solve a check."
+msgstr "Privado, pero puede pedirte superar una verificación."
+
+#: src/search/engine.rs:50
+msgid "Plants trees with its income. It may ask for a check."
+msgstr "Planta árboles con sus ingresos. Puede pedir una verificación."
+
+#: src/search/engine.rs:51
+msgid "The most complete results, but it tracks your searches."
+msgstr "Los resultados más completos, pero rastrea tus búsquedas."
+
 #: src/search/hidden.rs:132
 #, rust-format
 msgid "Verification for {host}"
@@ -848,12 +864,12 @@ msgstr "la respuesta no contiene «instances»"
 msgid "no instance meets the requirements"
 msgstr "ninguna instancia cumple los requisitos"
 
-#: src/search/mod.rs:129
+#: src/search/mod.rs:130
 #, rust-format
 msgid "searx.space answered {status}"
 msgstr "searx.space respondió {status}"
 
-#: src/search/web.rs:205 src/tabs/manager.rs:368
+#: src/search/web.rs:205 src/tabs/manager.rs:372
 #, rust-format
 msgid "Could not get the list of instances: {error}"
 msgstr "No se pudo obtener la lista de instancias: {error}"
@@ -881,124 +897,124 @@ msgstr[1] ""
 "No se pudo completar la búsqueda: se probaron {n} instancias y no se "
 "obtuvieron resultados. Vuelve a intentarlo más tarde."
 
-#: src/settings/ui.rs:72
+#: src/settings/ui.rs:73
 msgid "Browser"
 msgstr "Navegador"
 
-#: src/settings/ui.rs:75
+#: src/settings/ui.rs:80
 msgid "Search engine"
 msgstr "Motor de búsqueda"
 
-#: src/settings/ui.rs:76
-msgid "Public instances. Other engines are not available yet."
-msgstr "Instancias públicas. Todavía no hay otros motores."
+#: src/settings/ui.rs:84
+msgid "Used by the search bar. Hetairos AI always searches with SearXNG."
+msgstr "Lo usa la barra de búsqueda. Hetairos AI siempre busca con SearXNG."
 
-#: src/settings/ui.rs:79
+#: src/settings/ui.rs:86
 msgid "Tabs"
 msgstr "Pestañas"
 
-#: src/settings/ui.rs:81
+#: src/settings/ui.rs:88
 msgid "Restore tabs on startup"
 msgstr "Restaurar pestañas al abrir"
 
-#: src/settings/ui.rs:83
+#: src/settings/ui.rs:90
 msgid "Privacy"
 msgstr "Privacidad"
 
-#: src/settings/ui.rs:85
+#: src/settings/ui.rs:92
 msgid "Offer to save passwords"
 msgstr "Ofrecer guardar contraseñas"
 
-#: src/settings/ui.rs:106
+#: src/settings/ui.rs:113
 msgid "Default"
 msgstr "Predeterminada"
 
-#: src/settings/ui.rs:128
+#: src/settings/ui.rs:135
 msgid "Interface"
 msgstr "Interfaz"
 
-#: src/settings/ui.rs:141
+#: src/settings/ui.rs:148
 msgid "Fonts of web pages"
 msgstr "Fuentes de las páginas web"
 
-#: src/settings/ui.rs:142
+#: src/settings/ui.rs:149
 msgid "Used where a page does not choose its own."
 msgstr "Se usan donde la página no elige las suyas."
 
-#: src/settings/ui.rs:144
+#: src/settings/ui.rs:151
 msgid "Sans-serif font"
 msgstr "Fuente sans-serif"
 
-#: src/settings/ui.rs:146
+#: src/settings/ui.rs:153
 msgid "Serif font"
 msgstr "Fuente con serifa"
 
-#: src/settings/ui.rs:148
+#: src/settings/ui.rs:155
 msgid "Monospace font"
 msgstr "Fuente monoespaciada"
 
-#: src/settings/ui.rs:153
+#: src/settings/ui.rs:160
 msgid "Font size"
 msgstr "Tamaño de letra"
 
-#: src/settings/ui.rs:157
+#: src/settings/ui.rs:164
 msgid "Minimum font size"
 msgstr "Tamaño mínimo de letra"
 
-#: src/settings/ui.rs:161
+#: src/settings/ui.rs:168
 msgid "Zoom"
 msgstr "Zoom"
 
-#: src/settings/ui.rs:166
+#: src/settings/ui.rs:173
 msgid "Default zoom"
 msgstr "Zoom predeterminado"
 
-#: src/settings/ui.rs:171
+#: src/settings/ui.rs:178
 msgid "Sites you have zoomed keep their own level."
 msgstr "Los sitios que hayas ampliado conservan su nivel."
 
-#: src/settings/ui.rs:173
+#: src/settings/ui.rs:180
 msgid "Zoom text only"
 msgstr "Ampliar solo el texto"
 
-#: src/settings/ui.rs:177
+#: src/settings/ui.rs:184
 msgid "Accessibility"
 msgstr "Accesibilidad"
 
-#: src/settings/ui.rs:179
+#: src/settings/ui.rs:186
 msgid "Interface text size (%)"
 msgstr "Tamaño del texto de la interfaz (%)"
 
-#: src/settings/ui.rs:183
+#: src/settings/ui.rs:190
 msgid "Reduce interface animations"
 msgstr "Reducir animaciones de la interfaz"
 
-#: src/settings/ui.rs:187
+#: src/settings/ui.rs:194
 msgid "Browse with a text cursor"
 msgstr "Navegar con cursor de texto"
 
-#: src/settings/ui.rs:191
+#: src/settings/ui.rs:198
 msgid "Smooth scrolling"
 msgstr "Desplazamiento suave"
 
-#: src/settings/ui.rs:198
+#: src/settings/ui.rs:205
 msgid "About"
 msgstr "Acerca de"
 
-#: src/settings/ui.rs:200
+#: src/settings/ui.rs:207
 #, rust-format
 msgid "Version {version}"
 msgstr "Versión {version}"
 
-#: src/settings/ui.rs:201
+#: src/settings/ui.rs:208
 msgid "Source code"
 msgstr "Código fuente"
 
-#: src/settings/ui.rs:201
+#: src/settings/ui.rs:208
 msgid "Channel"
 msgstr "Canal"
 
-#: src/settings/ui.rs:201 src/welcome/ui.rs:75
+#: src/settings/ui.rs:208 src/welcome/ui.rs:110
 msgid "License"
 msgstr "Licencia"
 
@@ -1022,92 +1038,92 @@ msgstr "Preparando el audio… pulsa para cancelar"
 msgid "Hetairos did not send any audio."
 msgstr "Hetairos no envió ningún audio."
 
-#: src/speech/mod.rs:283 src/speech/mod.rs:350
+#: src/speech/mod.rs:287 src/speech/mod.rs:354
 msgid "Could not play the audio"
 msgstr "No se pudo reproducir el audio"
 
-#: src/speech/mod.rs:299
+#: src/speech/mod.rs:303
 #, rust-format
 msgid "Reading aloud… {percent}% of the text prepared · click to stop"
 msgstr ""
 "Leyendo en voz alta… {percent}% del texto preparado · pulsa para detener"
 
-#: src/speech/mod.rs:301
+#: src/speech/mod.rs:305
 #, rust-format
 msgid "Preparing the audio… {percent}% · click to cancel"
 msgstr "Preparando el audio… {percent}% · pulsa para cancelar"
 
-#: src/speech/mod.rs:311
+#: src/speech/mod.rs:315
 msgid "Stop reading"
 msgstr "Detener la lectura"
 
-#: src/speech/mod.rs:398
+#: src/speech/mod.rs:402
 msgid "Read aloud (uses Hetairos AI)"
 msgstr "Leer en voz alta (usa Hetairos AI)"
 
-#: src/tabs/manager.rs:228 src/tabs/manager.rs:1240 src/tabs/tab.rs:187
+#: src/tabs/manager.rs:228 src/tabs/manager.rs:1244 src/tabs/tab.rs:187
 #: src/tabs/tab.rs:339
 msgid "New tab"
 msgstr "Nueva pestaña"
 
-#: src/tabs/manager.rs:357
+#: src/tabs/manager.rs:361
 msgid "Getting search instances from searx.space…"
 msgstr "Obteniendo instancias de búsqueda de searx.space…"
 
-#: src/tabs/manager.rs:388
+#: src/tabs/manager.rs:392
 msgid "No available search instance has answered."
 msgstr "Ninguna instancia de búsqueda disponible ha respondido."
 
-#: src/tabs/manager.rs:450
+#: src/tabs/manager.rs:454
 msgid "Press Enter in the search bar to try again."
 msgstr "Pulsa Intro en la barra de búsqueda para reintentar."
 
-#: src/tabs/manager.rs:459
+#: src/tabs/manager.rs:463
 msgid "Web search"
 msgstr "Búsqueda"
 
-#: src/tabs/manager.rs:965
+#: src/tabs/manager.rs:969
 msgid "(no username)"
 msgstr "(sin usuario)"
 
-#: src/tabs/manager.rs:966
+#: src/tabs/manager.rs:970
 msgid "click to copy the password"
 msgstr "clic para copiar la contraseña"
 
-#: src/tabs/manager.rs:970
+#: src/tabs/manager.rs:974
 msgid "Never save"
 msgstr "No guardar nunca"
 
-#: src/tabs/manager.rs:1033
+#: src/tabs/manager.rs:1037
 msgid "Clear all history"
 msgstr "Borrar todo el historial"
 
-#: src/tabs/manager.rs:1288
+#: src/tabs/manager.rs:1292
 msgid "Untitled"
 msgstr "Sin título"
 
-#: src/tabs/manager.rs:1447
+#: src/tabs/manager.rs:1451
 msgid "Could not open the page"
 msgstr "No se pudo abrir la página"
 
-#: src/tabs/manager.rs:1453
+#: src/tabs/manager.rs:1457
 msgid "The connection is not secure"
 msgstr "La conexión no es segura"
 
-#: src/tabs/manager.rs:1455
+#: src/tabs/manager.rs:1459
 #, rust-format
 msgid "The site's certificate {problems}. Nothing has been sent."
 msgstr "El certificado del sitio {problems}. No se ha enviado nada."
 
-#: src/tabs/manager.rs:1465
+#: src/tabs/manager.rs:1469
 msgid "The page was using too much memory."
 msgstr "La página usaba demasiada memoria."
 
-#: src/tabs/manager.rs:1466
+#: src/tabs/manager.rs:1470
 msgid "The process showing the page has closed."
 msgstr "El proceso que mostraba la página se ha cerrado."
 
-#: src/tabs/manager.rs:1469
+#: src/tabs/manager.rs:1473
 msgid "The page has crashed"
 msgstr "La página ha fallado"
 
@@ -1159,30 +1175,30 @@ msgstr "ia local · hetairos · respuestas con fuentes"
 msgid "Stop"
 msgstr "Detener"
 
-#: src/welcome/ui.rs:21
+#: src/welcome/ui.rs:23
 msgid "Ask your local AI"
 msgstr "Pregunta a tu IA local"
 
-#: src/welcome/ui.rs:22
+#: src/welcome/ui.rs:24
 msgid ""
 "Answers with cited sources, generated on your own computer by Hetairos AI."
 msgstr ""
 "Respuestas con fuentes citadas, generadas en tu propio equipo por Hetairos "
 "AI."
 
-#: src/welcome/ui.rs:23
+#: src/welcome/ui.rs:25
 msgid ""
 "Hetairos AI is installed separately; without it Cetro is a regular browser. "
-"Searches go to public SearXNG instances."
+"AI searches go to public SearXNG instances."
 msgstr ""
 "Hetairos AI se instala aparte; sin él, Cetro es un navegador normal. Las "
-"búsquedas van a instancias públicas de SearXNG."
+"búsquedas de la IA van a instancias públicas de SearXNG."
 
-#: src/welcome/ui.rs:28
+#: src/welcome/ui.rs:30
 msgid "Browse without ads"
 msgstr "Navega sin anuncios"
 
-#: src/welcome/ui.rs:29
+#: src/welcome/ui.rs:31
 msgid ""
 "A built-in blocker stops ads and trackers. You can pause it whenever a site "
 "needs it."
@@ -1190,11 +1206,11 @@ msgstr ""
 "Un bloqueador integrado frena anuncios y rastreadores. Puedes pausarlo "
 "cuando un sitio lo necesite."
 
-#: src/welcome/ui.rs:34
+#: src/welcome/ui.rs:36
 msgid "Read in peace, use less memory"
 msgstr "Lee con calma y gasta menos memoria"
 
-#: src/welcome/ui.rs:35
+#: src/welcome/ui.rs:37
 msgid ""
 "Reader mode keeps only the text of a page, and idle tabs sleep to save "
 "memory."
@@ -1203,27 +1219,41 @@ msgstr ""
 "duermen para ahorrar memoria."
 
 #: src/welcome/ui.rs:76
+msgid "Choose your search engine"
+msgstr "Elige tu motor de búsqueda"
+
+#: src/welcome/ui.rs:77
+msgid ""
+"It answers what you type in the search bar. You can change it in Settings."
+msgstr ""
+"Responde lo que escribes en la barra de búsqueda. Puedes cambiarlo en "
+"Ajustes."
+
+#: src/welcome/ui.rs:111
 msgid "Cetro is source-available software. Take a look before you start."
 msgstr ""
 "Cetro es software de código disponible. Échale un vistazo antes de empezar."
 
-#: src/welcome/ui.rs:148
+#: src/welcome/ui.rs:189
 msgid "Back"
 msgstr "Atrás"
 
-#: src/welcome/ui.rs:149
+#: src/welcome/ui.rs:190
 msgid "Skip"
 msgstr "Saltar"
 
-#: src/welcome/ui.rs:150
+#: src/welcome/ui.rs:191
 msgid "Next"
 msgstr "Siguiente"
 
-#: src/welcome/ui.rs:152
+#: src/welcome/ui.rs:193
 msgid "Accept and start"
 msgstr "Aceptar y empezar"
 
-#: src/welcome/ui.rs:206
+#: src/welcome/ui.rs:247
 #, rust-format
 msgid "Step {step} of {total}"
 msgstr "Paso {step} de {total}"
+
+#~ msgid "Public instances. Other engines are not available yet."
+#~ msgstr "Instancias públicas. Todavía no hay otros motores."

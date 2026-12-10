@@ -2,6 +2,8 @@
 
 use super::{markup, Pending, LICENSE};
 use crate::i18n::{tr, trf};
+use crate::search::engine::SearchEngine;
+use crate::settings::Store;
 use adw::prelude::*;
 use gtk::{gdk, glib};
 use std::cell::Cell;
@@ -21,7 +23,7 @@ fn slides() -> Vec<Slide> {
             title: tr("Ask your local AI"),
             body: tr("Answers with cited sources, generated on your own computer by Hetairos AI."),
             note: Some(tr("Hetairos AI is installed separately; without it Cetro is a regular browser. \
-                           Searches go to public SearXNG instances.")),
+                           AI searches go to public SearXNG instances.")),
         },
         Slide {
             icon: Some("security-high-symbolic"),
@@ -63,6 +65,39 @@ fn slide_page(slide: &Slide) -> gtk::Box {
     if let Some(note) = &slide.note {
         page.append(&text(note, "cetro-note"));
     }
+    page
+}
+
+/// Which engine the search bar uses. The choice is saved at once; the settings change it later.
+fn engine_page(store: &Rc<Store>) -> gtk::Box {
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 20);
+    page.set_valign(gtk::Align::Center);
+    page.set_vexpand(true);
+    page.append(&text(&tr("Choose your search engine"), "cetro-welcome-title"));
+    page.append(&text(&tr("It answers what you type in the search bar. You can change it in Settings."), "cetro-welcome-body"));
+
+    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
+    list.add_css_class("boxed-list");
+    let chosen = store.get().search_engine;
+    let mut first: Option<gtk::CheckButton> = None;
+    for engine in SearchEngine::ALL {
+        let radio = gtk::CheckButton::new();
+        match &first {
+            Some(group) => radio.set_group(Some(group)),
+            None => first = Some(radio.clone()),
+        }
+        radio.set_active(engine == chosen);
+        let store = store.clone();
+        radio.connect_toggled(move |r| {
+            if r.is_active() {
+                store.change(|p| p.search_engine = engine);
+            }
+        });
+        let row = adw::ActionRow::builder().title(engine.name()).subtitle(tr(engine.note())).activatable_widget(&radio).build();
+        row.add_prefix(&radio);
+        list.append(&row);
+    }
+    page.append(&list);
     page
 }
 
@@ -115,7 +150,7 @@ fn scroll_with_keys(scroll: &gtk::ScrolledWindow) {
 }
 
 /// The content of the window until the license is accepted, which calls `accepted` once.
-pub fn build(window: &adw::ApplicationWindow, pending: Pending, accepted: impl Fn() + 'static) -> gtk::Widget {
+pub fn build(window: &adw::ApplicationWindow, pending: Pending, store: Rc<Store>, accepted: impl Fn() + 'static) -> gtk::Widget {
     let accepted = Rc::new(accepted);
     let slides = match pending {
         Pending::Presentation => slides(),
@@ -128,7 +163,13 @@ pub fn build(window: &adw::ApplicationWindow, pending: Pending, accepted: impl F
     for (i, slide) in slides.iter().enumerate() {
         stack.add_named(&slide_page(slide), Some(&i.to_string()));
     }
-    let last = slides.len();
+    // The engine is asked once, with the presentation; a changed license does not ask it again.
+    let last = if pending == Pending::Presentation {
+        stack.add_named(&engine_page(&store), Some(&slides.len().to_string()));
+        slides.len() + 1
+    } else {
+        slides.len()
+    };
     let (license, scroll) = license_page();
     stack.add_named(&license, Some(&last.to_string()));
 
