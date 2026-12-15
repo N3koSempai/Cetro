@@ -7,6 +7,12 @@ pub struct Prompts {
     /// Words that frame the data in the user message.
     pub question: &'static str,
     pub source: &'static str,
+    /// Notes on one part of a video, and the summary of the whole.
+    pub video_notes: &'static str,
+    pub video_summary: &'static str,
+    /// Words that frame the data of a video summary.
+    pub language: &'static str,
+    pub title: &'static str,
 }
 
 const EN: Prompts = Prompts {
@@ -14,6 +20,10 @@ const EN: Prompts = Prompts {
     answer: include_str!("prompts/en/answer.txt"),
     question: "Question",
     source: "source",
+    video_notes: include_str!("prompts/en/video_notes.txt"),
+    video_summary: include_str!("prompts/en/video_summary.txt"),
+    language: "Language",
+    title: "Title",
 };
 
 const ES: Prompts = Prompts {
@@ -21,6 +31,10 @@ const ES: Prompts = Prompts {
     answer: include_str!("prompts/es/answer.txt"),
     question: "Pregunta",
     source: "fuente",
+    video_notes: include_str!("prompts/es/video_notes.txt"),
+    video_summary: include_str!("prompts/es/video_summary.txt"),
+    language: "Idioma",
+    title: "Título",
 };
 
 pub fn current() -> &'static Prompts {

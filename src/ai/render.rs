@@ -38,7 +38,12 @@ counter-reset:source}\
 background:var(--raised);font-size:14px;overflow-wrap:anywhere}\
 .sources li::before{content:'[' counter(source) ']';display:block;font:500 12px var(--mono);color:var(--accent)}\
 .sources a{color:var(--text);font-weight:600;text-decoration:none}\
-.sources small{display:block;font:12px var(--mono);color:var(--muted)}";
+.sources small{display:block;font:12px var(--mono);color:var(--muted)}\
+.timeline{list-style:none;padding:0;margin:16px 0}\
+.timeline li{display:flex;gap:12px;align-items:baseline;margin:10px 0}\
+.when{flex:none;min-width:3.4em;box-sizing:border-box;padding:2px 8px;border:1px solid var(--line);border-radius:8px;\
+background:var(--raised);font:600 13px var(--mono);color:var(--accent);text-align:center;text-decoration:none}\
+.when:hover{border-color:var(--accent)}p .when{margin-left:4px}";
 
 fn escape(s: &str) -> String {
     glib::markup_escape_text(s).to_string()
@@ -194,6 +199,19 @@ pub fn page(question: &str, body: &str, sources: &[Hit]) -> String {
     }
     out.push_str("</main>");
     out
+}
+
+/// The page of the side panel: narrow, with a smaller title.
+pub fn panel(title: &str, body: &str) -> String {
+    format!(
+        "<!doctype html><meta charset=utf-8><title>{q}</title>\
+         <meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\">\
+         <meta name=referrer content=no-referrer><meta name=color-scheme content=dark>\
+         <style>{base}{STYLE}body{{padding:16px}}.q{{font-size:20px;line-height:1.3;margin:0 0 16px}}\
+         .card{{margin:24px 0}}</style><main><h1 class=q>{q}</h1>{body}</main>",
+        q = escape(title),
+        base = crate::theme::PAGE_CSS,
+    )
 }
 
 const INSTALL_URL: &str = "https://flathub.org/apps/io.github.N3kosempai.hetairos-ai";

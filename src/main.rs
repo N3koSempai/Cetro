@@ -337,6 +337,11 @@ fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addres
         mgr.submit_ai(&home, &query);
     }
 
+    // Diagnostic: `CETRO_VIDEO=<address>` opens a video, summarizes it from its captions and exits.
+    if let Ok(address) = std::env::var("CETRO_VIDEO") {
+        mgr.diagnose_video(&address);
+    }
+
     if std::env::var_os("CETRO_SELFTEST").is_some() {
         selftest::run(mgr.clone());
     }
@@ -372,7 +377,7 @@ fn confirm_close_while_downloading(window: &adw::ApplicationWindow, downloads: R
 
 /// Modes that run once and depend on their environment.
 fn is_diagnostic() -> bool {
-    ["CETRO_ASK", "CETRO_SELFTEST"].iter().any(|v| std::env::var_os(v).is_some())
+    ["CETRO_ASK", "CETRO_VIDEO", "CETRO_SELFTEST"].iter().any(|v| std::env::var_os(v).is_some())
 }
 
 fn main() -> glib::ExitCode {

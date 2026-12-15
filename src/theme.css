@@ -155,3 +155,8 @@ button.cetro-nav {
   min-width: 30px;
   background-color: var(--cetro-accent);
 }
+
+/* Summary panel beside the page of a video. */
+.cetro-side {
+  border-left: 1px solid var(--cetro-line);
+}

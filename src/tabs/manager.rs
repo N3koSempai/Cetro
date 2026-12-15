@@ -36,7 +36,7 @@ use webkit6::prelude::*;
 use webkit6::{
     CookiePersistentStorage, LoadEvent, MediaError, NavigationPolicyDecision, NavigationType,
     NetworkError, NetworkSession, PolicyDecisionType, PolicyError, ResponsePolicyDecision,
-    SecurityOrigin, Settings, UserContentManager, WebProcessTerminationReason, WebView,
+    SecurityOrigin, Settings, UserContentManager, WebProcessTerminationReason, WebResource, WebView,
 };
 
 /// Instancias distintas que se prueban como máximo en una búsqueda.
@@ -48,6 +48,10 @@ const SEARCH_EMPTY_VERDICT: usize = 3;
 /// Base de las páginas internas de estado de la búsqueda.
 const SEARCH_PAGE: &str = "cetro://search/";
 const AI_PAGE: &str = "cetro://ai/";
+/// Base of the page of the summary panel.
+const PANEL_PAGE: &str = "cetro://summary/";
+/// Quarter seconds to wait for the player to download its captions after asking for them.
+const CAPTIONS_WAIT_STEPS: u32 = 48;
 
 pub fn data_dir() -> std::path::PathBuf {
     glib::user_data_dir().join("cetro-browser")
@@ -481,17 +485,7 @@ impl TabManager {
         let engine = self.settings.get().ai_search_engine;
         let (search, question, tab) = (self.search.clone(), text.trim().to_string(), Rc::downgrade(&tab));
         glib::spawn_future_local(async move {
-            // Si la pestaña se cerró, se durmió o navegó a otro sitio, no se sigue.
-            let show = move |html: &str| {
-                let wv = tab.upgrade().and_then(|t| t.webview());
-                match wv.filter(|wv| wv.uri().is_some_and(|u| u == AI_PAGE)) {
-                    Some(wv) => {
-                        wv.load_html(html, Some(AI_PAGE));
-                        true
-                    }
-                    None => false,
-                }
-            };
+            let show = ai_page_sink(tab);
             crate::ai::answer(search, engine, question, parent, show).await;
             if std::env::var_os("CETRO_ASK").is_some() {
                 std::process::exit(0);
@@ -551,6 +545,176 @@ impl TabManager {
                     }
                 });
             }
+        }
+    }
+
+    // ── Resumen de video ────────────────────────────────────────────────────────
+
+    /// Diagnostic (`CETRO_VIDEO`): opens `uri`, waits for the player and summarizes the video.
+    /// The process exits when the summary is done, or after a limit.
+    pub fn diagnose_video(&self, uri: &str) {
+        let tab = self.open(Some(uri), true);
+        let (m, t) = (self.weak.clone(), Rc::downgrade(&tab));
+        glib::timeout_add_seconds_local_once(15, move || {
+            if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
+                m.summarize_video(&t);
+            }
+        });
+        glib::timeout_add_seconds_local_once(300, || std::process::exit(2));
+    }
+
+    /// Summarizes the video of the page from the captions its player downloads. If the player has
+    /// not downloaded any, it is asked to; the page is only replaced once there is something to read.
+    fn summarize_video(&self, tab: &Rc<Tab>) {
+        let Some(wv) = tab.webview() else { return };
+        let Some(uri) = wv.uri().map(|u| u.to_string()) else { return };
+        // The button opens the panel and, with it open, closes it.
+        if tab.side_view().is_some() {
+            tab.hide_side();
+            return;
+        }
+        if !is_restorable(&uri) || uri.starts_with("file://") {
+            return;
+        }
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
+        glib::spawn_future_local(async move {
+            let Some(tab) = t.upgrade() else { return };
+            // Captions of another page are not this one's.
+            if tab.captions.borrow().as_ref().is_some_and(|c| c.page != uri) {
+                tab.captions.replace(None);
+            }
+            if tab.captions.borrow().is_none() {
+                let reply = wv
+                    .evaluate_javascript_future(crate::ai::ENABLE_SCRIPT, Some(crate::ai::CAPTIONS_WORLD), None)
+                    .await
+                    .map(|v| v.to_str().to_string());
+                if std::env::var_os("CETRO_DEBUG").is_some() {
+                    eprintln!("[video] asked the player for captions: {reply:?}");
+                }
+                for _ in 0..CAPTIONS_WAIT_STEPS {
+                    if tab.captions.borrow().is_some() || wv.uri().is_none_or(|u| u != uri) {
+                        break;
+                    }
+                    glib::timeout_future(Duration::from_millis(250)).await;
+                }
+                // The player is left as it was found, with or without subtitles on screen.
+                let _ = wv
+                    .evaluate_javascript_future(crate::ai::RESTORE_SCRIPT, Some(crate::ai::CAPTIONS_WORLD), None)
+                    .await;
+            }
+            // The person went elsewhere while the player was asked.
+            if wv.uri().is_none_or(|u| u != uri) {
+                return;
+            }
+            let title = wv.title().map(|t| t.to_string()).unwrap_or_default();
+            let found = match tab.captions.borrow_mut().as_mut() {
+                Some(captured) => {
+                    captured.title = title.clone();
+                    true
+                }
+                None => false,
+            };
+            let Some(m) = m.upgrade() else { return };
+            if found {
+                m.run_video(&tab);
+            } else {
+                m.open_panel(&tab, &uri).load_html(&crate::ai::no_captions_page(&title), Some(PANEL_PAGE));
+                if std::env::var_os("CETRO_VIDEO").is_some() {
+                    eprintln!("[video] no captions were found");
+                    std::process::exit(1);
+                }
+            }
+        });
+    }
+
+    /// Opens the side panel of `tab`, about the video at `page`, and returns its view.
+    fn open_panel(&self, tab: &Rc<Tab>, page: &str) -> WebView {
+        // Only what Cetro writes is shown here, and no page of its own scripts.
+        let view = WebView::builder()
+            .network_session(&self.shared.session)
+            .settings(&self.shared.settings)
+            .build();
+        self.watch_panel(&view, tab);
+        tab.panel_page.replace(page.to_string());
+        tab.show_side(&view);
+        view
+    }
+
+    /// Writes the summary of the captions held by `tab` in its side panel.
+    fn run_video(&self, tab: &Rc<Tab>) {
+        let page = tab.captions.borrow().as_ref().map(|c| c.page.clone()).unwrap_or_default();
+        self.open_panel(tab, &page).load_html("", Some(PANEL_PAGE));
+        let t = Rc::downgrade(tab);
+        glib::spawn_future_local(async move {
+            let Some(tab) = t.upgrade() else { return };
+            let Some(captured) = tab.captions.borrow_mut().take() else { return };
+            crate::ai::summarize_video(&captured, panel_sink(t)).await;
+            // Kept for "Try again".
+            tab.captions.replace(Some(captured));
+            if std::env::var_os("CETRO_VIDEO").is_some() {
+                // `CETRO_VIDEO_HOLD=<seconds>` leaves the window up, to look at it.
+                let hold = std::env::var("CETRO_VIDEO_HOLD").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+                glib::timeout_add_seconds_local_once(hold, || std::process::exit(0));
+            }
+        });
+    }
+
+    /// Attends the links of the panel: a minute moves the video, the buttons of a problem work as
+    /// in the AI page. Only a click of the person counts, and nothing else can navigate the panel.
+    fn watch_panel(&self, view: &WebView, tab: &Rc<Tab>) {
+        let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
+        view.connect_decide_policy(move |_, decision, kind| {
+            if kind != PolicyDecisionType::NavigationAction {
+                return false;
+            }
+            let Some(action) = decision
+                .downcast_ref::<NavigationPolicyDecision>()
+                .and_then(|d| d.navigation_action())
+            else {
+                return false;
+            };
+            let uri = action.request().and_then(|r| r.uri()).map(|u| u.to_string()).unwrap_or_default();
+            let clicked = action.is_user_gesture() && action.navigation_type() == NavigationType::LinkClicked;
+            let seek = uri.strip_prefix(crate::ai::SEEK_PREFIX).and_then(|s| s.parse::<u64>().ok());
+            let button = Action::from_uri(&uri);
+            // What loads the panel itself goes through.
+            if !clicked && seek.is_none() && button.is_none() {
+                return false;
+            }
+            decision.ignore();
+            if clicked && (seek.is_some() || button.is_some()) {
+                let (m, t) = (m.clone(), t.clone());
+                glib::idle_add_local_once(move || {
+                    if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
+                        m.run_panel_action(&t, seek, button);
+                    }
+                });
+            }
+            true
+        });
+    }
+
+    fn run_panel_action(&self, tab: &Rc<Tab>, seek: Option<u64>, button: Option<Action>) {
+        if let (Some(seconds), Some(wv)) = (seek, tab.webview()) {
+            glib::spawn_future_local(async move {
+                let script = crate::ai::seek_script(seconds);
+                if let Err(e) = wv.evaluate_javascript_future(&script, Some(crate::ai::CAPTIONS_WORLD), None).await {
+                    eprintln!("[video] could not move the video: {e}");
+                }
+                // So that the keys control the video again.
+                wv.grab_focus();
+            });
+        }
+        match button {
+            Some(Action::Retry) => self.run_video(tab),
+            Some(Action::OpenHetairos) => {
+                glib::spawn_future_local(async move {
+                    if let Err(e) = crate::ai::hetairos::show_window().await {
+                        eprintln!("[video] cannot open Hetairos: {e:?}");
+                    }
+                });
+            }
+            None => {}
         }
     }
 
@@ -827,6 +991,22 @@ impl TabManager {
             tab.speak.connect_clicked(move |button| {
                 if let Some(t) = t.upgrade() {
                     toggle_speech(&t, button);
+                }
+            });
+        }
+        {
+            let t = weak_t.clone();
+            tab.side_close.connect_clicked(move |_| {
+                if let Some(t) = t.upgrade() {
+                    t.hide_side();
+                }
+            });
+        }
+        {
+            let (m, t) = (weak_m.clone(), weak_t.clone());
+            tab.summarize.connect_clicked(move |_| {
+                if let (Some(m), Some(t)) = (m.upgrade(), t.upgrade()) {
+                    m.summarize_video(&t);
                 }
             });
         }
@@ -1264,6 +1444,19 @@ impl TabManager {
         };
         let wv = b.build();
         self.blocker.attach(&wv, &content, tab.id);
+        {
+            // The player asks for its captions with whatever proof the site wants: they are read from there.
+            let t = Rc::downgrade(tab);
+            wv.connect_resource_load_started(move |_, resource, _| {
+                let Some(uri) = resource.uri().map(|u| u.to_string()).filter(|u| crate::ai::is_captions_url(u)) else {
+                    return;
+                };
+                let t = t.clone();
+                resource.connect_finished(move |resource| {
+                    glib::spawn_future_local(capture_captions(resource.clone(), uri.clone(), t.clone()));
+                });
+            });
+        }
 
         let (weak_m, weak_t) = (self.weak.clone(), Rc::downgrade(tab));
 
@@ -1276,6 +1469,10 @@ impl TabManager {
                         t.set_address(&uri);
                     }
                     t.show_bookmarked(m.places.is_bookmarked(&uri));
+                    // The summary is of one video: it closes when the tab goes to another page.
+                    if t.side_view().is_some() && without_fragment(&uri) != without_fragment(&t.panel_page.borrow()) {
+                        t.hide_side();
+                    }
                     // Pages that change their address without loading (single-page apps).
                     if !wv.is_loading() {
                         m.record_visit(wv, &t);
@@ -1495,6 +1692,64 @@ fn announce_notification_permissions(store: Rc<permissions::Store>) {
 fn item(place: Place) -> library::Item {
     let title = if place.title.is_empty() { place.url.clone() } else { place.title };
     library::Item { title, detail: place.url.clone(), key: place.url }
+}
+
+/// Draws what the AI writes on the tab, while it still shows its page: if the tab was closed,
+/// put to sleep or went elsewhere, nobody wants it any more and the answer is `false`.
+fn ai_page_sink(tab: Weak<Tab>) -> impl Fn(&str) -> bool {
+    move |html: &str| {
+        let wv = tab.upgrade().and_then(|t| t.webview());
+        match wv.filter(|wv| wv.uri().is_some_and(|u| u == AI_PAGE)) {
+            Some(wv) => {
+                wv.load_html(html, Some(AI_PAGE));
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+/// Keeps the captions the player of `tab` asked for, if `resource` turns out to be some.
+async fn capture_captions(resource: WebResource, uri: String, tab: Weak<Tab>) {
+    // WebKit does not keep the body of what a script asked for (it hands over a single byte), so
+    // the address, which carries the proof the player generated, is asked for again.
+    let mut cues = match resource.data_future().await {
+        Ok(body) => crate::ai::parse_captions(&body),
+        Err(_) => Vec::new(),
+    };
+    if cues.is_empty() {
+        if let Some(body) = crate::ai::download_captions(&uri).await {
+            if std::env::var_os("CETRO_DEBUG").is_some() {
+                eprintln!("[video] downloaded {} bytes", body.len());
+            }
+            cues = crate::ai::parse_captions(&body);
+        }
+    }
+    let Some(tab) = tab.upgrade() else { return };
+    let Some(page) = tab.webview().and_then(|wv| wv.uri()).map(|u| u.to_string()) else { return };
+    if std::env::var_os("CETRO_DEBUG").is_some() {
+        eprintln!("[video] {} cues from a caption request", cues.len());
+    }
+    // The summary page itself is not a video.
+    if cues.is_empty() || page == AI_PAGE {
+        return;
+    }
+    tab.captions.replace(Some(crate::ai::Captured { page, title: String::new(), cues }));
+}
+
+fn without_fragment(uri: &str) -> &str {
+    uri.split('#').next().unwrap_or(uri)
+}
+
+/// Draws what the summary writes in the panel of `tab`; `false` once the panel is closed.
+fn panel_sink(tab: Weak<Tab>) -> impl Fn(&str) -> bool {
+    move |html: &str| match tab.upgrade().and_then(|t| t.side_view()) {
+        Some(view) => {
+            view.load_html(html, Some(PANEL_PAGE));
+            true
+        }
+        None => false,
+    }
 }
 
 /// Fills the key button of the tab with one entry per saved login.

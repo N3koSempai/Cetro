@@ -1,6 +1,7 @@
 //! Búsqueda con IA: el modelo prepara las búsquedas, se busca en la web, se leen las páginas y
 //! Hetairos responde a partir de ellas (ver docs/busqueda-ia.md).
 
+mod captions;
 pub(crate) mod hetairos;
 mod images;
 mod pages;
@@ -9,11 +10,14 @@ mod prompts;
 mod query;
 mod render;
 mod tidy;
+mod video;
 
 use crate::i18n::{tr, trf, trn};
 use crate::search::web::{self, Found, Hit};
 pub use hetairos::Error as HetairosError;
+pub use captions::{download as download_captions, is_candidate as is_captions_url, parse as parse_captions, ENABLE_SCRIPT, RESTORE_SCRIPT, WORLD as CAPTIONS_WORLD};
 pub use images::Picture;
+pub use video::{missing as no_captions_page, seek_script, summarize as summarize_video, Captured, SEEK_PREFIX};
 use gtk::glib;
 use crate::search::engine::SearchEngine;
 use crate::search::SearchService;

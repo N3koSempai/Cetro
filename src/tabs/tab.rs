@@ -56,6 +56,8 @@ pub struct Tab {
     pub reader: gtk::Button,
     /// Reads the page aloud with Hetairos AI; see `crate::speech`.
     pub speak: gtk::Button,
+    /// Summarizes the video of the page from its captions; see `crate::ai::summarize_video`.
+    pub summarize: gtk::Button,
     /// Whether the page is bookmarked; clicking changes it.
     pub star: gtk::Button,
     /// Saved logins of the site, shown only when there are some.
@@ -88,7 +90,21 @@ pub struct Tab {
     pub quiet: Rc<Cell<bool>>,
     /// Última pregunta a la IA, para poder reintentarla.
     pub question: RefCell<String>,
+    /// The captions the player of this tab downloaded, for the video summary.
+    pub captions: RefCell<Option<crate::ai::Captured>>,
+    /// Panel beside the page, with the summary of its video; hidden until there is one.
+    side: gtk::Box,
+    /// Closes the panel.
+    pub side_close: gtk::Button,
+    side_view: RefCell<Option<WebView>>,
+    /// Address of the page the panel talks about: it closes when the tab goes to another.
+    pub panel_page: RefCell<String>,
+    /// The page and the panel, side by side.
+    row: gtk::Box,
 }
+
+/// Width of the summary panel.
+const SIDE_WIDTH: i32 = 400;
 
 impl Tab {
     pub fn new(id: TabId) -> Self {
@@ -112,6 +128,8 @@ impl Tab {
         let reader = gtk::Button::from_icon_name("format-justify-left-symbolic");
         reader.set_tooltip_text(Some(&tr("Reader mode (text only)")));
         let speak = crate::speech::new_button();
+        let summarize = gtk::Button::from_icon_name("video-x-generic-symbolic");
+        summarize.set_tooltip_text(Some(&tr("Summarize this video with AI")));
         back.set_tooltip_text(Some(&tr("Back (Alt+←)")));
         forward.set_tooltip_text(Some(&tr("Forward (Alt+→)")));
         reload.set_tooltip_text(Some(&tr("Reload (Ctrl+R)")));
@@ -125,7 +143,7 @@ impl Tab {
             .hexpand(true)
             .placeholder_text(tr("Search the web or type an address"))
             .build();
-        for button in [&back, &forward, &reload, &star, &reader, &speak] {
+        for button in [&back, &forward, &reload, &star, &reader, &speak, &summarize] {
             button.add_css_class("flat");
         }
         nav_row.append(&back);
@@ -137,6 +155,7 @@ impl Tab {
         nav_row.append(&zoom);
         nav_row.append(&logins);
         nav_row.append(&star);
+        nav_row.append(&summarize);
         nav_row.append(&speak);
         nav_row.append(&reader);
 
@@ -188,7 +207,27 @@ impl Tab {
             .vexpand(true)
             .build();
         body.append(&placeholder);
-        root.append(&body);
+        body.set_hexpand(true);
+        let side = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .width_request(SIDE_WIDTH)
+            .css_classes(["cetro-side"])
+            .visible(false)
+            .build();
+        let side_close = gtk::Button::builder()
+            .icon_name("window-close-symbolic")
+            .css_classes(["flat"])
+            .tooltip_text(tr("Close"))
+            .build();
+        let head = gtk::Box::builder().spacing(4).margin_start(12).margin_end(4).margin_top(4).margin_bottom(4).build();
+        head.append(&gtk::Label::builder().label(tr("Video summary")).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
+        head.append(&side_close);
+        side.append(&head);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        row.set_vexpand(true);
+        row.append(&body);
+        row.append(&side);
+        root.append(&row);
 
         let tab = Self {
             id,
@@ -200,6 +239,7 @@ impl Tab {
             reload,
             reader,
             speak,
+            summarize,
             star,
             logins,
             zoom,
@@ -221,6 +261,12 @@ impl Tab {
             recorded: RefCell::new(String::new()),
             quiet: Default::default(),
             question: RefCell::new(String::new()),
+            captions: RefCell::new(None),
+            side,
+            side_close,
+            side_view: RefCell::new(None),
+            panel_page: RefCell::new(String::new()),
+            row,
         };
         tab.set_hero(true);
         tab
@@ -248,10 +294,31 @@ impl Tab {
         if !hero {
             self.inputs.set_margin_top(0);
         }
-        for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader, &self.speak] {
+        for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader, &self.speak, &self.summarize] {
             b.set_visible(!hero);
         }
-        self.body.set_visible(!hero);
+        self.row.set_visible(!hero);
+    }
+
+    /// Shows `view` in the side panel, in place of any other.
+    pub fn show_side(&self, view: &WebView) {
+        self.hide_side();
+        view.set_vexpand(true);
+        self.side.append(view);
+        self.side_view.replace(Some(view.clone()));
+        self.side.set_visible(true);
+    }
+
+    /// Closes the side panel and lets go of its view, and with it of its web process.
+    pub fn hide_side(&self) {
+        if let Some(view) = self.side_view.take() {
+            self.side.remove(&view);
+        }
+        self.side.set_visible(false);
+    }
+
+    pub fn side_view(&self) -> Option<WebView> {
+        self.side_view.borrow().clone()
     }
 
     /// Hides the tab's own bar while its page is full screen.
@@ -330,6 +397,7 @@ impl Tab {
     /// Pasa a `Dormant`: quita el WebView y suelta la última referencia → WebKit libera el proceso.
     pub fn set_dormant(&self, snap: Snapshot) {
         self.find.close();
+        self.hide_side();
         self.permissions.cancel();
         self.zoom.set_visible(false);
         self.show_loading(false, 0.0);
