@@ -48,8 +48,8 @@ modules:
       - install -Dm644 packaging/io.github.N3koSempai.Cetro-symbolic.svg /app/share/icons/hicolor/symbolic/apps/io.github.N3koSempai.Cetro-symbolic.svg
       - install -Dm644 -t /app/share/fonts/cetro assets/fonts/*.ttf
       - install -Dm644 -t /app/share/licenses/io.github.N3koSempai.Cetro assets/fonts/OFL-IBMPlexSans.txt assets/fonts/OFL-IBMPlexMono.txt
-      # La licencia exige distribuir una copia completa; Readability.js (Apache-2.0) también.
-      - install -Dm644 LICENSE.md /app/share/licenses/io.github.N3koSempai.Cetro/LICENSE.md
+      # La GPL pide acompañar el binario con su texto; Readability.js (Apache-2.0) también.
+      - install -Dm644 LICENSE /app/share/licenses/io.github.N3koSempai.Cetro/LICENSE
       - install -Dm644 src/reader/Readability.LICENSE /app/share/licenses/io.github.N3koSempai.Cetro/Readability.LICENSE
     sources:
       # Mientras el repositorio no exista, se compila el árbol local. Al publicarlo, sustituir por:

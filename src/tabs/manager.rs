@@ -29,6 +29,7 @@ use crate::zoom;
 use adw::prelude::*;
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::time::Duration;
 use std::rc::{Rc, Weak};
 use std::time::Instant;
@@ -102,6 +103,18 @@ impl Shared {
     }
 }
 
+/// The summary of one video. It goes on whether or not a panel shows it.
+struct VideoJob {
+    /// Last page written, for whoever opens the panel later.
+    html: String,
+    finished: bool,
+    /// Tabs whose panel shows it.
+    watchers: Vec<Weak<Tab>>,
+}
+
+/// Summaries kept; the oldest finished ones go first.
+const MAX_SUMMARIES: usize = 16;
+
 pub struct TabManager {
     tab_view: adw::TabView,
     shared: Shared,
@@ -121,6 +134,8 @@ pub struct TabManager {
     pub passwords: Rc<Passwords>,
     pub blocker: Rc<Blocker>,
     pub(super) session_state: SessionState,
+    /// Summaries of videos, being written or finished, by video. Lost on exit.
+    summaries: RefCell<HashMap<String, Rc<RefCell<VideoJob>>>>,
     pub bus: Rc<EventBus>,
     weak: Weak<TabManager>,
 }
@@ -147,6 +162,7 @@ impl TabManager {
             blocker: Blocker::new(data_dir()),
             tabs: RefCell::new(Vec::new()),
             session_state: Default::default(),
+            summaries: RefCell::new(HashMap::new()),
             home: Rc::new(Tab::new(TabId(0))),
             next_id: Cell::new(1),
             search: SearchService::new(),
@@ -156,6 +172,7 @@ impl TabManager {
             bus: Rc::new(EventBus::default()),
             weak: weak.clone(),
         });
+        mgr.home.set_ai_enabled(mgr.settings.get().ai_enabled);
         mgr.connect_tab_view();
         mgr.watch_download_tabs();
         mgr.wire(&mgr.home);
@@ -222,6 +239,7 @@ impl TabManager {
         let id = TabId(self.next_id.get());
         self.next_id.set(id.0 + 1);
         let tab = Rc::new(Tab::new(id));
+        tab.set_ai_enabled(self.settings.get().ai_enabled);
         self.wire(&tab);
         tab.set_dormant(Snapshot {
             uri: uri.map(String::from),
@@ -564,7 +582,8 @@ impl TabManager {
     }
 
     /// Summarizes the video of the page from the captions its player downloads. If the player has
-    /// not downloaded any, it is asked to; the page is only replaced once there is something to read.
+    /// not downloaded any, it is asked to. The summary is written in the background and kept: the
+    /// panel can be closed, or the tab left, and a later click shows what there is.
     fn summarize_video(&self, tab: &Rc<Tab>) {
         let Some(wv) = tab.webview() else { return };
         let Some(uri) = wv.uri().map(|u| u.to_string()) else { return };
@@ -573,12 +592,23 @@ impl TabManager {
             tab.hide_side();
             return;
         }
-        if !is_restorable(&uri) || uri.starts_with("file://") {
+        let Some(key) = crate::ai::video_key(&uri) else { return };
+        // Already written, or being written: it is shown, never started again.
+        let existing = self.summaries.borrow().get(&key).cloned();
+        if let Some(job) = existing {
+            watch_job(&job, tab);
+            let html = job.borrow().html.clone();
+            self.open_panel(tab, &uri).load_html(&html, Some(PANEL_PAGE));
             return;
         }
+        let title = wv.title().map(|t| t.to_string()).unwrap_or_default();
+        let job = self.new_job(&key, &crate::ai::video_starting(&title), tab);
+        let panel = self.open_panel(tab, &uri);
+        panel.load_html(&job.borrow().html, Some(PANEL_PAGE));
         let (m, t) = (self.weak.clone(), Rc::downgrade(tab));
         glib::spawn_future_local(async move {
             let Some(tab) = t.upgrade() else { return };
+            let Some(m) = m.upgrade() else { return };
             // Captions of another page are not this one's.
             if tab.captions.borrow().as_ref().is_some_and(|c| c.page != uri) {
                 tab.captions.replace(None);
@@ -604,6 +634,7 @@ impl TabManager {
             }
             // The person went elsewhere while the player was asked.
             if wv.uri().is_none_or(|u| u != uri) {
+                m.summaries.borrow_mut().remove(&key);
                 return;
             }
             let title = wv.title().map(|t| t.to_string()).unwrap_or_default();
@@ -614,17 +645,33 @@ impl TabManager {
                 }
                 None => false,
             };
-            let Some(m) = m.upgrade() else { return };
             if found {
-                m.run_video(&tab);
+                m.run_video(&tab, &job, &key);
             } else {
-                m.open_panel(&tab, &uri).load_html(&crate::ai::no_captions_page(&title), Some(PANEL_PAGE));
+                // Nothing to keep: the next click asks the player again.
+                m.summaries.borrow_mut().remove(&key);
+                show_job(&job, &key, &crate::ai::no_captions_page(&title));
                 if std::env::var_os("CETRO_VIDEO").is_some() {
                     eprintln!("[video] no captions were found");
                     std::process::exit(1);
                 }
             }
         });
+    }
+
+    /// Registers a summary, making room if there are many.
+    fn new_job(&self, key: &str, html: &str, tab: &Rc<Tab>) -> Rc<RefCell<VideoJob>> {
+        let job = Rc::new(RefCell::new(VideoJob { html: html.to_string(), finished: false, watchers: Vec::new() }));
+        watch_job(&job, tab);
+        let mut all = self.summaries.borrow_mut();
+        if all.len() >= MAX_SUMMARIES {
+            let old = all.iter().find(|(_, j)| j.borrow().finished).map(|(k, _)| k.clone());
+            if let Some(old) = old {
+                all.remove(&old);
+            }
+        }
+        all.insert(key.to_string(), job.clone());
+        job
     }
 
     /// Opens the side panel of `tab`, about the video at `page`, and returns its view.
@@ -640,16 +687,28 @@ impl TabManager {
         view
     }
 
-    /// Writes the summary of the captions held by `tab` in its side panel.
-    fn run_video(&self, tab: &Rc<Tab>) {
-        let page = tab.captions.borrow().as_ref().map(|c| c.page.clone()).unwrap_or_default();
-        self.open_panel(tab, &page).load_html("", Some(PANEL_PAGE));
-        let t = Rc::downgrade(tab);
+    /// Writes the summary of the captions held by `tab`, in the background. Whatever panels show
+    /// the video follow it; the last page stays in `job`.
+    fn run_video(&self, tab: &Rc<Tab>, job: &Rc<RefCell<VideoJob>>, key: &str) {
+        let (m, t, job, key) = (self.weak.clone(), Rc::downgrade(tab), job.clone(), key.to_string());
         glib::spawn_future_local(async move {
             let Some(tab) = t.upgrade() else { return };
             let Some(captured) = tab.captions.borrow_mut().take() else { return };
-            crate::ai::summarize_video(&captured, panel_sink(t)).await;
-            // Kept for "Try again".
+            let sink = {
+                let (job, key) = (job.clone(), key.clone());
+                move |html: &str| {
+                    show_job(&job, &key, html);
+                    true
+                }
+            };
+            let ok = crate::ai::summarize_video(&captured, sink).await;
+            job.borrow_mut().finished = true;
+            // A failure is not kept: "Try again" starts it anew, from the captions kept here.
+            if !ok {
+                if let Some(m) = m.upgrade() {
+                    m.summaries.borrow_mut().remove(&key);
+                }
+            }
             tab.captions.replace(Some(captured));
             if std::env::var_os("CETRO_VIDEO").is_some() {
                 // `CETRO_VIDEO_HOLD=<seconds>` leaves the window up, to look at it.
@@ -706,7 +765,17 @@ impl TabManager {
             });
         }
         match button {
-            Some(Action::Retry) => self.run_video(tab),
+            Some(Action::Retry) => {
+                let page = tab.panel_page.borrow().clone();
+                let Some(key) = crate::ai::video_key(&page) else { return };
+                // Once at a time: a second click finds it running.
+                if self.summaries.borrow().contains_key(&key) || tab.captions.borrow().is_none() {
+                    return;
+                }
+                let job = self.new_job(&key, &crate::ai::video_starting(""), tab);
+                show_job(&job, &key, &job.borrow().html.clone());
+                self.run_video(tab, &job, &key);
+            }
             Some(Action::OpenHetairos) => {
                 glib::spawn_future_local(async move {
                     if let Err(e) = crate::ai::hetairos::show_window().await {
@@ -775,8 +844,11 @@ impl TabManager {
         self.settings.change(change);
         self.settings.apply_web(&self.shared.settings);
         self.settings.apply_interface();
-        self.zoom.set_default(self.settings.get().zoom);
+        let preferences = self.settings.get();
+        self.zoom.set_default(preferences.zoom);
+        self.home.set_ai_enabled(preferences.ai_enabled);
         for tab in self.tabs.borrow().iter() {
+            tab.set_ai_enabled(preferences.ai_enabled);
             let Some(wv) = tab.webview() else { continue };
             let site = wv.uri().and_then(|u| zoom::site(&u));
             wv.set_zoom_level(self.zoom.level(site.as_deref()));
@@ -1469,6 +1541,7 @@ impl TabManager {
                         t.set_address(&uri);
                     }
                     t.show_bookmarked(m.places.is_bookmarked(&uri));
+                    t.set_video_page(crate::ai::is_video_page(&uri));
                     // The summary is of one video: it closes when the tab goes to another page.
                     if t.side_view().is_some() && without_fragment(&uri) != without_fragment(&t.panel_page.borrow()) {
                         t.hide_side();
@@ -1741,14 +1814,21 @@ fn without_fragment(uri: &str) -> &str {
     uri.split('#').next().unwrap_or(uri)
 }
 
-/// Draws what the summary writes in the panel of `tab`; `false` once the panel is closed.
-fn panel_sink(tab: Weak<Tab>) -> impl Fn(&str) -> bool {
-    move |html: &str| match tab.upgrade().and_then(|t| t.side_view()) {
-        Some(view) => {
+/// Adds `tab` to those whose panel follows the summary.
+fn watch_job(job: &Rc<RefCell<VideoJob>>, tab: &Rc<Tab>) {
+    let mut job = job.borrow_mut();
+    job.watchers.retain(|w| w.upgrade().is_some_and(|t| t.id != tab.id));
+    job.watchers.push(Rc::downgrade(tab));
+}
+
+/// Keeps `html` as the page of the summary and shows it in the panels that are about this video.
+fn show_job(job: &Rc<RefCell<VideoJob>>, key: &str, html: &str) {
+    job.borrow_mut().html = html.to_string();
+    for tab in job.borrow().watchers.iter().filter_map(Weak::upgrade) {
+        let same = crate::ai::video_key(&tab.panel_page.borrow()).is_some_and(|k| k == key);
+        if let (true, Some(view)) = (same, tab.side_view()) {
             view.load_html(html, Some(PANEL_PAGE));
-            true
         }
-        None => false,
     }
 }
 

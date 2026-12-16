@@ -41,5 +41,5 @@ rastreadores. Es una versión alfa: sin modo privado, extensiones ni sincronizac
 
 ## License
 
-[Strict License with Contribution Exception 1.0.0](LICENSE.md): the code is public but not open source. Readability.js is
-Apache-2.0 and IBM Plex is under the SIL Open Font License.
+Cetro is free software under the [GNU GPL, version 3 or later](LICENSE). Readability.js is Apache-2.0 and IBM Plex is under
+the SIL Open Font License.

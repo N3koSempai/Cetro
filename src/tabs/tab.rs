@@ -97,6 +97,10 @@ pub struct Tab {
     /// Closes the panel.
     pub side_close: gtk::Button,
     side_view: RefCell<Option<WebView>>,
+    /// Whether the page has a video to summarize; the button only shows then.
+    video_page: Cell<bool>,
+    /// Whether the features that need Hetairos AI are on; off hides their controls.
+    ai_enabled: Cell<bool>,
     /// Address of the page the panel talks about: it closes when the tab goes to another.
     pub panel_page: RefCell<String>,
     /// The page and the panel, side by side.
@@ -265,6 +269,8 @@ impl Tab {
             side,
             side_close,
             side_view: RefCell::new(None),
+            video_page: Cell::new(false),
+            ai_enabled: Cell::new(true),
             panel_page: RefCell::new(String::new()),
             row,
         };
@@ -290,14 +296,44 @@ impl Tab {
         } else {
             self.root.remove_css_class("cetro-hero");
         }
-        self.ai_row.set_visible(hero);
+        let ai = self.ai_enabled.get();
+        self.ai_row.set_visible(hero && ai);
+        self.note.set_visible(hero && ai);
         if !hero {
             self.inputs.set_margin_top(0);
         }
-        for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader, &self.speak, &self.summarize] {
+        for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader] {
             b.set_visible(!hero);
         }
+        self.speak.set_visible(!hero && ai);
+        self.summarize.set_visible(!hero && ai && self.video_page.get());
         self.row.set_visible(!hero);
+    }
+
+    /// Shows the summary button only on pages with a video to summarize.
+    pub fn set_video_page(&self, video: bool) {
+        self.video_page.set(video);
+        self.summarize.set_visible(video && self.ai_enabled.get() && self.row.is_visible());
+    }
+
+    /// Puts the cursor in the first input that is shown: the question box, or the address.
+    pub fn focus_input(&self) {
+        if self.ai_row.is_visible() {
+            self.ai_entry.grab_focus();
+        } else {
+            self.url_entry.grab_focus();
+        }
+    }
+
+    /// Shows or hides everything that needs Hetairos AI: the question box, reading aloud and the
+    /// video summary. Turning it off also closes a panel that is open.
+    pub fn set_ai_enabled(&self, enabled: bool) {
+        self.ai_enabled.set(enabled);
+        if !enabled {
+            self.hide_side();
+        }
+        let hero = !self.row.is_visible();
+        self.set_hero(hero);
     }
 
     /// Shows `view` in the side panel, in place of any other.

@@ -156,6 +156,82 @@ button.cetro-nav {
   background-color: var(--cetro-accent);
 }
 
+/* ---- Overview: standard and enhanced browser ---- */
+
+.cetro-card {
+  padding: 20px 22px 22px;
+  border-radius: 18px;
+  border: 1px solid var(--cetro-line);
+  background-color: var(--cetro-raised);
+  box-shadow: 0 20px 48px -16px rgba(1, 4, 9, 0.7);
+}
+
+.cetro-card.enhanced {
+  border-color: rgba(61, 240, 138, 0.55);
+  box-shadow: 0 0 0 4px rgba(61, 240, 138, 0.08), 0 20px 48px -16px rgba(1, 4, 9, 0.7);
+}
+
+.cetro-card .cetro-art {
+  border-radius: 12px;
+  background-color: var(--cetro-sunken);
+  padding: 6px;
+}
+
+.cetro-card-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--cetro-strong);
+}
+
+.cetro-card-tagline {
+  font-size: 15px;
+  color: var(--cetro-muted);
+}
+
+.cetro-features label {
+  font-size: 15px;
+}
+
+.cetro-plus {
+  font-size: 40px;
+  font-weight: 300;
+  color: var(--cetro-accent);
+}
+
+.cetro-needs,
+.cetro-needs label {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 13px;
+  color: var(--cetro-accent);
+}
+
+.cetro-needs {
+  padding: 0;
+  min-height: 0;
+}
+
+.cetro-badge {
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(61, 240, 138, 0.45);
+  background-color: rgba(61, 240, 138, 0.1);
+  color: var(--cetro-accent);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+}
+
+/* The enhanced features are off: the card stays, but quiet. */
+.cetro-card.enhanced.off {
+  border-color: var(--cetro-line);
+  box-shadow: 0 20px 48px -16px rgba(1, 4, 9, 0.7);
+}
+
+.cetro-card.enhanced.off .cetro-art,
+.cetro-card.enhanced.off .cetro-features,
+.cetro-card.enhanced.off .cetro-badge {
+  opacity: 0.4;
+}
+
 /* Summary panel beside the page of a video. */
 .cetro-side {
   border-left: 1px solid var(--cetro-line);

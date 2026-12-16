@@ -9,6 +9,7 @@ mod pairing;
 mod prompts;
 mod query;
 mod render;
+pub use render::INSTALL_URL;
 mod tidy;
 mod video;
 
@@ -17,7 +18,7 @@ use crate::search::web::{self, Found, Hit};
 pub use hetairos::Error as HetairosError;
 pub use captions::{download as download_captions, is_candidate as is_captions_url, parse as parse_captions, ENABLE_SCRIPT, RESTORE_SCRIPT, WORLD as CAPTIONS_WORLD};
 pub use images::Picture;
-pub use video::{missing as no_captions_page, seek_script, summarize as summarize_video, Captured, SEEK_PREFIX};
+pub use video::{is_video_page, video_key, missing as no_captions_page, seek_script, starting as video_starting, summarize as summarize_video, Captured, SEEK_PREFIX};
 use gtk::glib;
 use crate::search::engine::SearchEngine;
 use crate::search::SearchService;

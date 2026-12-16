@@ -214,7 +214,7 @@ pub fn panel(title: &str, body: &str) -> String {
     )
 }
 
-const INSTALL_URL: &str = "https://flathub.org/apps/io.github.N3kosempai.hetairos-ai";
+pub const INSTALL_URL: &str = "https://flathub.org/apps/io.github.N3kosempai.hetairos-ai";
 
 const ICON: &str = "<svg viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=1.8 \
 stroke-linecap=round aria-hidden=true><circle cx=12 cy=12 r=9.5 /><path d='M12 7.5v5.5M12 16.5v.01'/></svg>";

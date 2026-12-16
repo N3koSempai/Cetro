@@ -37,6 +37,8 @@ pub struct Preferences {
     pub search_engine: SearchEngine,
     /// Engine of the AI search; SearXNG answers when it fails.
     pub ai_search_engine: SearchEngine,
+    /// The features that need Hetairos AI (questions, video summaries, read aloud). Off hides them.
+    pub ai_enabled: bool,
 }
 
 impl Default for Preferences {
@@ -55,6 +57,7 @@ impl Default for Preferences {
             text_scale: 100,
             search_engine: SearchEngine::default(),
             ai_search_engine: AI_SEARCH_ENGINE,
+            ai_enabled: true,
         }
     }
 }
@@ -83,6 +86,7 @@ impl Preferences {
             text_scale: number("text_scale", TEXT_SCALES).unwrap_or(default.text_scale),
             search_engine: value["search_engine"].as_str().and_then(SearchEngine::from_id).unwrap_or_default(),
             ai_search_engine: value["ai_search_engine"].as_str().and_then(SearchEngine::from_id).unwrap_or(default.ai_search_engine),
+            ai_enabled: flag("ai_enabled", default.ai_enabled),
         }
     }
 
@@ -101,6 +105,7 @@ impl Preferences {
             "text_scale": self.text_scale,
             "search_engine": self.search_engine.id(),
             "ai_search_engine": self.ai_search_engine.id(),
+            "ai_enabled": self.ai_enabled,
         })
         .to_string()
     }
@@ -192,6 +197,7 @@ mod tests {
             text_scale: 130,
             search_engine: SearchEngine::Ecosia,
             ai_search_engine: SearchEngine::DuckDuckGo,
+            ai_enabled: false,
             ..Preferences::default()
         };
         assert_eq!(Preferences::parse(&preferences.serialize()), preferences);

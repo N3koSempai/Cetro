@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-15 12:07-0500\n"
+"POT-Creation-Date: 2026-12-16 03:23-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -39,77 +39,77 @@ msgstr ""
 msgid "Could not save the Hetairos permission: {error}"
 msgstr ""
 
-#: src/ai/mod.rs:55
+#: src/ai/mod.rs:56
 msgid "Could not open it: Hetairos AI was not found."
 msgstr ""
 
-#: src/ai/mod.rs:56
+#: src/ai/mod.rs:57
 msgid "Could not open Hetairos AI."
 msgstr ""
 
-#: src/ai/mod.rs:57
+#: src/ai/mod.rs:58
 #, rust-format
 msgid "Could not open it: {error}"
 msgstr ""
 
-#: src/ai/mod.rs:118
+#: src/ai/mod.rs:119
 msgid "Preparing the search…"
 msgstr ""
 
-#: src/ai/mod.rs:123 src/ai/video.rs:252
+#: src/ai/mod.rs:124 src/ai/video.rs:280
 msgid "If Hetairos asks for permission, answer in its dialog…"
 msgstr ""
 
-#: src/ai/mod.rs:128
+#: src/ai/mod.rs:129
 msgid "Preparing the search: waiting for Hetairos to be free…"
 msgstr ""
 
-#: src/ai/mod.rs:156 src/settings/ui.rs:86
+#: src/ai/mod.rs:157 src/settings/ui.rs:96
 msgid "Search"
 msgid_plural "Searches"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ai/mod.rs:157
+#: src/ai/mod.rs:158
 #, rust-format
 msgid "“{query}”"
 msgstr ""
 
-#: src/ai/mod.rs:168
+#: src/ai/mod.rs:169
 msgid "Searching the web…"
 msgstr ""
 
-#: src/ai/mod.rs:171
+#: src/ai/mod.rs:172
 #, rust-format
 msgid "Searching the web ({current} of {total})…"
 msgstr ""
 
-#: src/ai/mod.rs:191
+#: src/ai/mod.rs:192
 #, rust-format
 msgid "{engine} did not answer, SearXNG was used"
 msgstr ""
 
-#: src/ai/mod.rs:225
+#: src/ai/mod.rs:226
 msgid "Reading the sources…"
 msgstr ""
 
-#: src/ai/mod.rs:235
+#: src/ai/mod.rs:236
 msgid "Waiting for a turn to use the model…"
 msgstr ""
 
-#: src/ai/mod.rs:240
+#: src/ai/mod.rs:241
 msgid "Hetairos is busy. The answer will be generated when it finishes…"
 msgstr ""
 
-#: src/ai/mod.rs:242
+#: src/ai/mod.rs:243
 msgid "Hetairos is generating the answer. It may take several minutes…"
 msgstr ""
 
-#: src/ai/mod.rs:265
+#: src/ai/mod.rs:266
 msgid "Looking for a picture…"
 msgstr ""
 
-#: src/ai/mod.rs:278
+#: src/ai/mod.rs:279
 #, rust-format
 msgid ""
 "Prepare: {plan} s · Search: {search} s · Read: {reading} s · Answer: "
@@ -155,44 +155,48 @@ msgstr ""
 msgid "Could not use Hetairos AI"
 msgstr ""
 
-#: src/ai/video.rs:224
+#: src/ai/video.rs:98
+msgid "Getting the captions…"
+msgstr ""
+
+#: src/ai/video.rs:252
 msgid ""
 "No captions were found. Turn on the subtitles (CC) of the video and try "
 "again."
 msgstr ""
 
-#: src/ai/video.rs:230 src/tabs/tab.rs:223
+#: src/ai/video.rs:258 src/tabs/tab.rs:227
 msgid "Video summary"
 msgstr ""
 
-#: src/ai/video.rs:232
+#: src/ai/video.rs:260
 #, rust-format
 msgid "Summary of {title}"
 msgstr ""
 
-#: src/ai/video.rs:243
+#: src/ai/video.rs:271
 msgid "The captions are empty."
 msgstr ""
 
-#: src/ai/video.rs:263
+#: src/ai/video.rs:291
 #, rust-format
 msgid "Reading part {current} of {total}…"
 msgstr ""
 
-#: src/ai/video.rs:289
+#: src/ai/video.rs:317
 msgid "Hetairos is busy. The summary will be written when it finishes…"
 msgstr ""
 
-#: src/ai/video.rs:291
+#: src/ai/video.rs:319
 msgid "Hetairos is writing the summary. It may take several minutes…"
 msgstr ""
 
-#: src/ai/video.rs:306
+#: src/ai/video.rs:335
 #, rust-format
 msgid "The video is very long: only the first {minutes} minutes were read."
 msgstr ""
 
-#: src/ai/video.rs:311
+#: src/ai/video.rs:340
 #, rust-format
 msgid "Written in {secs} s. AI can make mistakes: check the video."
 msgstr ""
@@ -365,7 +369,7 @@ msgstr ""
 msgid "Pause on this site"
 msgstr ""
 
-#: src/blocker/ui.rs:171 src/settings/ui.rs:108
+#: src/blocker/ui.rs:171 src/settings/ui.rs:118
 msgid "Blocker"
 msgstr ""
 
@@ -722,11 +726,11 @@ msgstr ""
 msgid "New tab (Ctrl+T)"
 msgstr ""
 
-#: src/main.rs:127 src/tabs/manager.rs:1182
+#: src/main.rs:127 src/tabs/manager.rs:1256
 msgid "Bookmarks"
 msgstr ""
 
-#: src/main.rs:128 src/tabs/manager.rs:1206
+#: src/main.rs:128 src/tabs/manager.rs:1280
 msgid "History"
 msgstr ""
 
@@ -734,7 +738,7 @@ msgstr ""
 msgid "Reopen closed tab"
 msgstr ""
 
-#: src/main.rs:130 src/tabs/manager.rs:1143
+#: src/main.rs:130 src/tabs/manager.rs:1217
 msgid "Passwords"
 msgstr ""
 
@@ -763,7 +767,7 @@ msgstr ""
 msgid "Keep downloading"
 msgstr ""
 
-#: src/main.rs:363 src/welcome/ui.rs:192
+#: src/main.rs:363
 msgid "Quit"
 msgstr ""
 
@@ -913,7 +917,7 @@ msgstr ""
 msgid "searx.space answered {status}"
 msgstr ""
 
-#: src/search/web.rs:272 src/tabs/manager.rs:376
+#: src/search/web.rs:272 src/tabs/manager.rs:394
 #, rust-format
 msgid "Could not get the list of instances: {error}"
 msgstr ""
@@ -937,132 +941,146 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/settings/ui.rs:84
+#: src/settings/ui.rs:85
 msgid "Browser"
 msgstr ""
 
 #: src/settings/ui.rs:89
-msgid "Search engine"
+msgid "Enhanced browsing"
+msgstr ""
+
+#: src/settings/ui.rs:90
+msgid ""
+"Questions with sources, video summaries and reading aloud. They need the "
+"Hetairos AI app."
 msgstr ""
 
 #: src/settings/ui.rs:92
-msgid "Used by the search bar."
+msgid "Use Hetairos AI"
 msgstr ""
 
-#: src/settings/ui.rs:94
-msgid "Search engine for Hetairos AI"
-msgstr ""
-
-#: src/settings/ui.rs:97
-msgid "If it fails, SearXNG is used."
-msgstr ""
-
-#: src/settings/ui.rs:99
-msgid "Tabs"
+#: src/settings/ui.rs:98
+msgid "Search engine"
 msgstr ""
 
 #: src/settings/ui.rs:101
-msgid "Restore tabs on startup"
+msgid "Used by the search bar."
 msgstr ""
 
 #: src/settings/ui.rs:103
+msgid "Search engine for Hetairos AI"
+msgstr ""
+
+#: src/settings/ui.rs:106
+msgid "If it fails, SearXNG is used."
+msgstr ""
+
+#: src/settings/ui.rs:109
+msgid "Tabs"
+msgstr ""
+
+#: src/settings/ui.rs:111
+msgid "Restore tabs on startup"
+msgstr ""
+
+#: src/settings/ui.rs:113
 msgid "Privacy"
 msgstr ""
 
-#: src/settings/ui.rs:105
+#: src/settings/ui.rs:115
 msgid "Offer to save passwords"
 msgstr ""
 
-#: src/settings/ui.rs:126
+#: src/settings/ui.rs:136
 msgid "Default"
 msgstr ""
 
-#: src/settings/ui.rs:148
+#: src/settings/ui.rs:158
 msgid "Interface"
 msgstr ""
 
-#: src/settings/ui.rs:161
+#: src/settings/ui.rs:171
 msgid "Fonts of web pages"
 msgstr ""
 
-#: src/settings/ui.rs:162
+#: src/settings/ui.rs:172
 msgid "Used where a page does not choose its own."
 msgstr ""
 
-#: src/settings/ui.rs:164
+#: src/settings/ui.rs:174
 msgid "Sans-serif font"
 msgstr ""
 
-#: src/settings/ui.rs:166
+#: src/settings/ui.rs:176
 msgid "Serif font"
 msgstr ""
 
-#: src/settings/ui.rs:168
+#: src/settings/ui.rs:178
 msgid "Monospace font"
 msgstr ""
 
-#: src/settings/ui.rs:173
+#: src/settings/ui.rs:183
 msgid "Font size"
 msgstr ""
 
-#: src/settings/ui.rs:177
+#: src/settings/ui.rs:187
 msgid "Minimum font size"
 msgstr ""
 
-#: src/settings/ui.rs:181
+#: src/settings/ui.rs:191
 msgid "Zoom"
 msgstr ""
 
-#: src/settings/ui.rs:186
+#: src/settings/ui.rs:196
 msgid "Default zoom"
 msgstr ""
 
-#: src/settings/ui.rs:191
+#: src/settings/ui.rs:201
 msgid "Sites you have zoomed keep their own level."
 msgstr ""
 
-#: src/settings/ui.rs:193
+#: src/settings/ui.rs:203
 msgid "Zoom text only"
 msgstr ""
 
-#: src/settings/ui.rs:197
+#: src/settings/ui.rs:207
 msgid "Accessibility"
 msgstr ""
 
-#: src/settings/ui.rs:199
+#: src/settings/ui.rs:209
 msgid "Interface text size (%)"
 msgstr ""
 
-#: src/settings/ui.rs:203
+#: src/settings/ui.rs:213
 msgid "Reduce interface animations"
 msgstr ""
 
-#: src/settings/ui.rs:207
+#: src/settings/ui.rs:217
 msgid "Browse with a text cursor"
 msgstr ""
 
-#: src/settings/ui.rs:211
+#: src/settings/ui.rs:221
 msgid "Smooth scrolling"
 msgstr ""
 
-#: src/settings/ui.rs:218
+#: src/settings/ui.rs:228
 msgid "About"
 msgstr ""
 
-#: src/settings/ui.rs:220
+#: src/settings/ui.rs:230
 #, rust-format
 msgid "Version {version}"
 msgstr ""
 
-#: src/settings/ui.rs:221
+#: src/settings/ui.rs:231
 msgid "Source code"
 msgstr ""
 
-#: src/settings/ui.rs:221
+#: src/settings/ui.rs:231
 msgid "Channel"
 msgstr ""
 
-#: src/settings/ui.rs:221 src/welcome/ui.rs:110
+#: src/settings/ui.rs:231
 msgid "License"
 msgstr ""
 
@@ -1108,193 +1126,281 @@ msgstr ""
 msgid "Read aloud (uses Hetairos AI)"
 msgstr ""
 
-#: src/tabs/manager.rs:232 src/tabs/manager.rs:1423 src/tabs/tab.rs:206
-#: src/tabs/tab.rs:407
+#: src/tabs/manager.rs:250 src/tabs/manager.rs:1497 src/tabs/tab.rs:210
+#: src/tabs/tab.rs:443
 msgid "New tab"
 msgstr ""
 
-#: src/tabs/manager.rs:365
+#: src/tabs/manager.rs:383
 msgid "Getting search instances from searx.space…"
 msgstr ""
 
-#: src/tabs/manager.rs:396
+#: src/tabs/manager.rs:414
 msgid "No available search instance has answered."
 msgstr ""
 
-#: src/tabs/manager.rs:458
+#: src/tabs/manager.rs:476
 msgid "Press Enter in the search bar to try again."
 msgstr ""
 
-#: src/tabs/manager.rs:467
+#: src/tabs/manager.rs:485
 msgid "Web search"
 msgstr ""
 
-#: src/tabs/manager.rs:1148
+#: src/tabs/manager.rs:1222
 msgid "(no username)"
 msgstr ""
 
-#: src/tabs/manager.rs:1149
+#: src/tabs/manager.rs:1223
 msgid "click to copy the password"
 msgstr ""
 
-#: src/tabs/manager.rs:1153
+#: src/tabs/manager.rs:1227
 msgid "Never save"
 msgstr ""
 
-#: src/tabs/manager.rs:1216
+#: src/tabs/manager.rs:1290
 msgid "Clear all history"
 msgstr ""
 
-#: src/tabs/manager.rs:1488
+#: src/tabs/manager.rs:1563
 msgid "Untitled"
 msgstr ""
 
-#: src/tabs/manager.rs:1647
+#: src/tabs/manager.rs:1722
 msgid "Could not open the page"
 msgstr ""
 
-#: src/tabs/manager.rs:1653
+#: src/tabs/manager.rs:1728
 msgid "The connection is not secure"
 msgstr ""
 
-#: src/tabs/manager.rs:1655
+#: src/tabs/manager.rs:1730
 #, rust-format
 msgid "The site's certificate {problems}. Nothing has been sent."
 msgstr ""
 
-#: src/tabs/manager.rs:1665
+#: src/tabs/manager.rs:1740
 msgid "The page was using too much memory."
 msgstr ""
 
-#: src/tabs/manager.rs:1666
+#: src/tabs/manager.rs:1741
 msgid "The process showing the page has closed."
 msgstr ""
 
-#: src/tabs/manager.rs:1669
+#: src/tabs/manager.rs:1744
 msgid "The page has crashed"
 msgstr ""
 
-#: src/tabs/tab.rs:115
+#: src/tabs/tab.rs:119
 msgid "Ask anything you want to know"
 msgstr ""
 
-#: src/tabs/tab.rs:117
+#: src/tabs/tab.rs:121
 msgid "Ask"
 msgstr ""
 
-#: src/tabs/tab.rs:129
+#: src/tabs/tab.rs:133
 msgid "Reader mode (text only)"
 msgstr ""
 
-#: src/tabs/tab.rs:132
+#: src/tabs/tab.rs:136
 msgid "Summarize this video with AI"
 msgstr ""
 
-#: src/tabs/tab.rs:133
+#: src/tabs/tab.rs:137
 msgid "Back (Alt+←)"
 msgstr ""
 
-#: src/tabs/tab.rs:134
+#: src/tabs/tab.rs:138
 msgid "Forward (Alt+→)"
 msgstr ""
 
-#: src/tabs/tab.rs:135 src/tabs/tab.rs:352
+#: src/tabs/tab.rs:139 src/tabs/tab.rs:388
 msgid "Reload (Ctrl+R)"
 msgstr ""
 
-#: src/tabs/tab.rs:137
+#: src/tabs/tab.rs:141
 msgid "Add or remove bookmark (Ctrl+D)"
 msgstr ""
 
-#: src/tabs/tab.rs:139
+#: src/tabs/tab.rs:143
 msgid "Fill in a saved password"
 msgstr ""
 
-#: src/tabs/tab.rs:144
+#: src/tabs/tab.rs:148
 msgid "Search the web or type an address"
 msgstr ""
 
-#: src/tabs/tab.rs:153
+#: src/tabs/tab.rs:157
 msgid "Reset zoom (Ctrl+0)"
 msgstr ""
 
-#: src/tabs/tab.rs:176
+#: src/tabs/tab.rs:180
 msgid "local ai · hetairos · answers with sources"
 msgstr ""
 
-#: src/tabs/tab.rs:220
+#: src/tabs/tab.rs:224
 msgid "Close"
 msgstr ""
 
-#: src/tabs/tab.rs:350
+#: src/tabs/tab.rs:386
 msgid "Stop"
 msgstr ""
 
-#: src/welcome/ui.rs:23
+#: src/welcome/ui.rs:26
 msgid "Ask your local AI"
 msgstr ""
 
-#: src/welcome/ui.rs:24
+#: src/welcome/ui.rs:27
 msgid ""
 "Answers with cited sources, generated on your own computer by Hetairos AI."
 msgstr ""
 
-#: src/welcome/ui.rs:25
+#: src/welcome/ui.rs:28
 msgid ""
 "Hetairos AI is installed separately; without it Cetro is a regular browser. "
 "AI searches go to Google, or to public SearXNG instances if it fails."
 msgstr ""
 
-#: src/welcome/ui.rs:30
+#: src/welcome/ui.rs:34
 msgid "Browse without ads"
 msgstr ""
 
-#: src/welcome/ui.rs:31
+#: src/welcome/ui.rs:35
 msgid ""
 "A built-in blocker stops ads and trackers. You can pause it whenever a site "
 "needs it."
 msgstr ""
 
-#: src/welcome/ui.rs:36
+#: src/welcome/ui.rs:41
 msgid "Read in peace, use less memory"
 msgstr ""
 
-#: src/welcome/ui.rs:37
+#: src/welcome/ui.rs:42
 msgid ""
 "Reader mode keeps only the text of a page, and idle tabs sleep to save "
 "memory."
 msgstr ""
 
-#: src/welcome/ui.rs:76
+#: src/welcome/ui.rs:81
 msgid "Choose your search engine"
 msgstr ""
 
-#: src/welcome/ui.rs:77
+#: src/welcome/ui.rs:82
 msgid ""
 "It answers what you type in the search bar. You can change it in Settings."
 msgstr ""
 
-#: src/welcome/ui.rs:111
-msgid "Cetro is source-available software. Take a look before you start."
+#: src/welcome/ui.rs:106
+msgid "Cetro is free software, under the GPL-3.0-or-later license."
 msgstr ""
 
-#: src/welcome/ui.rs:189
-msgid "Back"
+#: src/welcome/ui.rs:153
+msgid "A browser window loading a page while the blocker removes an ad"
 msgstr ""
 
-#: src/welcome/ui.rs:190
-msgid "Skip"
+#: src/welcome/ui.rs:154
+msgid "Standard browser"
 msgstr ""
 
-#: src/welcome/ui.rs:191
-msgid "Next"
+#: src/welcome/ui.rs:155
+msgid "Everything you expect from a browser, ready from the first tab."
+msgstr ""
+
+#: src/welcome/ui.rs:157
+msgid "Runs on the WebKit engine"
+msgstr ""
+
+#: src/welcome/ui.rs:158
+msgid "Tabs, bookmarks, history and session restore"
+msgstr ""
+
+#: src/welcome/ui.rs:159
+msgid "Built-in ad and tracker blocker"
+msgstr ""
+
+#: src/welcome/ui.rs:160
+msgid "Reader mode and password manager"
+msgstr ""
+
+#: src/welcome/ui.rs:161
+msgid "Downloads, find in page and zoom"
+msgstr ""
+
+#: src/welcome/ui.rs:166
+msgid "A video turning into a written summary, with a voice reading aloud"
+msgstr ""
+
+#: src/welcome/ui.rs:167
+msgid "Enhanced browser"
+msgstr ""
+
+#: src/welcome/ui.rs:168
+msgid "A local AI that works for you while you browse."
+msgstr ""
+
+#: src/welcome/ui.rs:170
+msgid "Ask questions and get answers with cited sources"
+msgstr ""
+
+#: src/welcome/ui.rs:171
+msgid "Summarize videos from their captions, in a side panel"
+msgstr ""
+
+#: src/welcome/ui.rs:172
+msgid "Read any page aloud"
+msgstr ""
+
+#: src/welcome/ui.rs:180
+msgid "Needs the Hetairos AI app"
 msgstr ""
 
 #: src/welcome/ui.rs:193
-msgid "Accept and start"
+msgid "AI Local"
 msgstr ""
 
-#: src/welcome/ui.rs:247
+#: src/welcome/ui.rs:193
+msgid "No tracking"
+msgstr ""
+
+#: src/welcome/ui.rs:193
+msgid "Fast on a standard PC"
+msgstr ""
+
+#: src/welcome/ui.rs:201
+msgid "Enable enhanced features"
+msgstr ""
+
+#: src/welcome/ui.rs:234
+msgid "Continue"
+msgstr ""
+
+#: src/welcome/ui.rs:241
+msgid "What Cetro offers"
+msgstr ""
+
+#: src/welcome/ui.rs:242
+msgid "Pick how you want to browse. You can change it later in Settings."
+msgstr ""
+
+#: src/welcome/ui.rs:301
+msgid "Back"
+msgstr ""
+
+#: src/welcome/ui.rs:302
+msgid "Skip"
+msgstr ""
+
+#: src/welcome/ui.rs:303
+msgid "Next"
+msgstr ""
+
+#: src/welcome/ui.rs:304
+msgid "Start browsing"
+msgstr ""
+
+#: src/welcome/ui.rs:359
 #, rust-format
 msgid "Step {step} of {total}"
 msgstr ""

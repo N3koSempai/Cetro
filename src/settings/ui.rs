@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 const REPOSITORY: &str = "https://github.com/N3koSempai/Cetro";
 const CHANNEL: &str = "https://t.me/kliasoftware";
-const LICENSE: &str = "https://github.com/N3koSempai/Cetro/blob/main/LICENSE.md";
+const LICENSE: &str = "https://github.com/N3koSempai/Cetro/blob/main/LICENSE";
 
 /// A new dialog, opening on the browser section.
 pub fn dialog(manager: &Rc<TabManager>, window: &adw::ApplicationWindow) -> adw::PreferencesDialog {
@@ -33,10 +33,11 @@ fn group(page: &adw::PreferencesPage, title: &str) -> adw::PreferencesGroup {
     group
 }
 
-fn switch(group: &adw::PreferencesGroup, title: &str, active: bool, changed: impl Fn(bool) + 'static) {
+fn switch(group: &adw::PreferencesGroup, title: &str, active: bool, changed: impl Fn(bool) + 'static) -> adw::SwitchRow {
     let row = adw::SwitchRow::builder().title(title).active(active).build();
     row.connect_active_notify(move |row| changed(row.is_active()));
     group.add(&row);
+    row
 }
 
 fn number(
@@ -83,8 +84,16 @@ fn engine_choice(
 fn browser_page(manager: &Rc<TabManager>, window: &adw::ApplicationWindow) -> adw::PreferencesPage {
     let page = page(&tr("Browser"), "web-browser-symbolic");
 
-    let search = group(&page, &tr("Search"));
     let preferences = manager.settings.get();
+
+    let enhanced = group(&page, &tr("Enhanced browsing"));
+    enhanced.set_description(Some(&tr("Questions with sources, video summaries and reading aloud. They need the Hetairos AI app.")));
+    let m = manager.clone();
+    let ai_switch = switch(&enhanced, &tr("Use Hetairos AI"), preferences.ai_enabled, move |on| {
+        m.change_settings(|p| p.ai_enabled = on)
+    });
+
+    let search = group(&page, &tr("Search"));
     let m = manager.clone();
     let bar = engine_choice(&search, &tr("Search engine"), preferences.search_engine, move |picked| {
         m.change_settings(|p| p.search_engine = picked)
@@ -95,6 +104,7 @@ fn browser_page(manager: &Rc<TabManager>, window: &adw::ApplicationWindow) -> ad
         m.change_settings(|p| p.ai_search_engine = picked)
     });
     ai.set_subtitle(&tr("If it fails, SearXNG is used."));
+    ai_switch.bind_property("active", &ai, "sensitive").sync_create().build();
 
     let tabs = group(&page, &tr("Tabs"));
     let m = manager.clone();

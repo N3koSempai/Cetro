@@ -70,8 +70,8 @@ fn build_window(app: &adw::Application) -> adw::ApplicationWindow {
     window
 }
 
-/// Nothing of the browser exists until the license is accepted: no page loads, no session comes
-/// back and no list is downloaded.
+/// Nothing of the browser exists until the first-run presentation ends: no page loads, no session
+/// comes back and no list is downloaded.
 fn start(app: &adw::Application, address: Option<String>) -> Rc<Instance> {
     let window = build_window(app);
     let instance = Rc::new(Instance {
@@ -90,18 +90,18 @@ fn start(app: &adw::Application, address: Option<String>) -> Rc<Instance> {
     };
     let data_dir = tabs::data_dir();
     match welcome::pending(&data_dir) {
-        Some(pending) => {
+        true => {
             // The saved text size applies here too.
             let store = Rc::new(settings::Store::load(data_dir.join("settings.json")));
             store.apply_interface();
-            let accepted = move || {
-                welcome::accept(&data_dir);
+            let finished = move || {
+                welcome::finish(&data_dir);
                 browse();
             };
-            window.set_content(Some(&welcome::ui::build(&window, pending, store, accepted)));
+            window.set_content(Some(&welcome::ui::build(store, finished)));
             window.present();
         }
-        None => {
+        false => {
             browse();
             window.present();
         }
@@ -168,7 +168,7 @@ fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addres
             stack.set_visible_child_name(if empty { "home" } else { "tabs" });
             if empty {
                 if let Some(m) = m.upgrade() {
-                    m.home().ai_entry.grab_focus();
+                    m.home().focus_input();
                 }
             }
         });
@@ -187,9 +187,9 @@ fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addres
             Box::new(move || {
                 // Sin pestañas, el hero ya es la pestaña nueva.
                 if m.tab_count() == 0 {
-                    m.home().ai_entry.grab_focus();
+                    m.home().focus_input();
                 } else {
-                    m.open(None, true).ai_entry.grab_focus();
+                    m.open(None, true).focus_input();
                 }
             }),
         );
@@ -224,7 +224,7 @@ fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addres
         add(
             "focus-ai",
             Box::new(move || {
-                m.active_view().ai_entry.grab_focus();
+                m.active_view().focus_input();
             }),
         );
     }
@@ -323,7 +323,7 @@ fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addres
         }
         None if restored => {}
         None => {
-            mgr.home().ai_entry.grab_focus();
+            mgr.home().focus_input();
         }
     }
     for text in addresses {

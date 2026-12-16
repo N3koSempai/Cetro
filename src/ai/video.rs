@@ -88,6 +88,34 @@ fn clock(seconds: u64) -> String {
 }
 
 /// Link of a minute: the browser seeks the video of the tab to it (see `seek_script`).
+/// Whether `uri` is the page of one YouTube video, the only site whose captions are read so far.
+pub fn is_video_page(uri: &str) -> bool {
+    video_key(uri).is_some()
+}
+
+/// Panel shown while the captions are being fetched.
+pub fn starting(title: &str) -> String {
+    render::panel(&heading(title), &render::progress(&tr("Getting the captions…")))
+}
+
+/// What identifies the video of `uri`, whatever else its address carries (time, list…).
+pub fn video_key(uri: &str) -> Option<String> {
+    let rest = uri.strip_prefix("https://")?;
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.to_ascii_lowercase();
+    if !(host == "youtube.com" || host.ends_with(".youtube.com")) {
+        return None;
+    }
+    let path = path.split('#').next().unwrap_or_default();
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
+    let id = if path == "watch" {
+        query.split('&').find_map(|q| q.strip_prefix("v="))
+    } else {
+        path.strip_prefix("shorts/").map(|id| id.split('/').next().unwrap_or_default())
+    };
+    id.filter(|id| !id.is_empty()).map(|id| format!("youtube:{id}"))
+}
+
 pub const SEEK_PREFIX: &str = "cetro-action:seek?t=";
 
 /// Moves the video of the page to `seconds`. The largest video is the one the person is watching.
@@ -235,13 +263,13 @@ fn heading(title: &str) -> String {
 
 /// Summarizes `video`. `show` receives the page at each stage and answers `false` when nobody
 /// wants it any more (the tab was closed or went elsewhere): then it stops.
-pub async fn summarize(video: &Captured, show: impl Fn(&str) -> bool) {
+pub async fn summarize(video: &Captured, show: impl Fn(&str) -> bool) -> bool {
     let (segments, truncated) = segments(&video.cues);
     let heading = heading(&video.title);
     let present = |body: &str| show(&render::panel(&heading, body));
     if segments.is_empty() {
         present(&render::status(&tr("The captions are empty.")));
-        return;
+        return false;
     }
     let batches = batches(&segments);
     let words = prompts::current();
@@ -251,7 +279,7 @@ pub async fn summarize(video: &Captured, show: impl Fn(&str) -> bool) {
     if hetairos::is_unpaired()
         && !present(&render::progress(&tr("If Hetairos asks for permission, answer in its dialog…")))
     {
-        return;
+        return false;
     }
     let mut input = String::new();
     if batches.len() == 1 {
@@ -264,14 +292,14 @@ pub async fn summarize(video: &Captured, show: impl Fn(&str) -> bool) {
                 &[("current", &(i + 1).to_string()), ("total", &batches.len().to_string())],
             );
             if !present(&render::progress(&step)) {
-                return;
+                return false;
             }
             let prompt = transcript(&video.title, &segments, range.clone());
             let notes = match ask(words.video_notes, &prompt, NOTES_TOKENS).await {
                 Ok(notes) => notes,
                 Err(e) => {
                     present(&render::problem(&e, None));
-                    return;
+                    return false;
                 }
             };
             super::log(&format!("video: part {} gave {} characters", i + 1, notes.len()));
@@ -291,11 +319,12 @@ pub async fn summarize(video: &Captured, show: impl Fn(&str) -> bool) {
         tr("Hetairos is writing the summary. It may take several minutes…")
     };
     if !present(&render::progress(&waiting)) {
-        return;
+        return false;
     }
     super::log(&format!("video: final input {} characters\n{input}", input.len()));
     let result = ask(words.video_summary, &input, SUMMARY_TOKENS).await;
     let secs = started.elapsed().as_secs_f32();
+    let ok = result.is_ok();
     let body = match result {
         Ok(text) => {
             super::log(&format!("video: summary in {secs:.1} s\n{text}"));
@@ -316,6 +345,7 @@ pub async fn summarize(video: &Captured, show: impl Fn(&str) -> bool) {
     };
     // The segments are only cited: listing them under the summary would be a wall of minutes.
     present(&body);
+    ok
 }
 
 #[cfg(test)]
@@ -395,5 +425,19 @@ mod tests {
         let prompt = transcript("<b>", &segments, 0..1);
         assert_eq!(prompt.matches("</segment>").count(), 1);
         assert!(!prompt.contains("<b>"));
+    }
+
+    #[test]
+    fn only_youtube_videos_are_summarized() {
+        assert!(is_video_page("https://www.youtube.com/watch?v=abc&t=3"));
+        assert!(is_video_page("https://m.youtube.com/watch?list=x&v=abc"));
+        assert!(is_video_page("https://www.youtube.com/shorts/abc"));
+        assert!(!is_video_page("https://www.youtube.com/"));
+        assert!(!is_video_page("https://www.youtube.com/results?search_query=a"));
+        assert!(!is_video_page("https://www.youtube.com/watch"));
+        assert!(!is_video_page("https://notyoutube.com/watch?v=abc"));
+        assert!(!is_video_page("https://example.com/watch?v=abc"));
+        assert!(!is_video_page("http://www.youtube.com/watch?v=abc"));
+        assert_eq!(video_key("https://www.youtube.com/watch?v=abc&t=9"), video_key("https://m.youtube.com/watch?list=x&v=abc"));
     }
 }

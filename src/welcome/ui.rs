@@ -1,15 +1,17 @@
-//! The pages shown before the browser. Skipping the presentation leads to the license.
+//! The presentation shown on the first run. Skipping it leads to the last step.
 
-use super::{markup, Pending, LICENSE};
+use super::art;
 use crate::i18n::{tr, trf};
 use crate::search::engine::SearchEngine;
 use crate::settings::Store;
 use adw::prelude::*;
-use gtk::{gdk, glib};
+use gtk::glib;
 use std::cell::Cell;
 use std::rc::Rc;
 
 struct Slide {
+    /// Needs Hetairos AI: skipped when the enhanced features are off.
+    ai: bool,
     icon: Option<&'static str>,
     title: String,
     body: String,
@@ -19,6 +21,7 @@ struct Slide {
 fn slides() -> Vec<Slide> {
     vec![
         Slide {
+            ai: true,
             icon: None,
             title: tr("Ask your local AI"),
             body: tr("Answers with cited sources, generated on your own computer by Hetairos AI."),
@@ -26,12 +29,14 @@ fn slides() -> Vec<Slide> {
                            AI searches go to Google, or to public SearXNG instances if it fails.")),
         },
         Slide {
+            ai: false,
             icon: Some("security-high-symbolic"),
             title: tr("Browse without ads"),
             body: tr("A built-in blocker stops ads and trackers. You can pause it whenever a site needs it."),
             note: None,
         },
         Slide {
+            ai: false,
             icon: Some("format-justify-left-symbolic"),
             title: tr("Read in peace, use less memory"),
             body: tr("Reader mode keeps only the text of a page, and idle tabs sleep to save memory."),
@@ -97,115 +102,218 @@ fn engine_page(store: &Rc<Store>) -> gtk::Box {
         row.add_prefix(&radio);
         list.append(&row);
     }
-    page.append(&list);
+    page.append(&adw::Clamp::builder().maximum_size(640).child(&list).build());
+    page.append(&text(&tr("Cetro is free software, under the GPL-3.0-or-later license."), "cetro-note"));
     page
 }
 
-/// The license, and the view that scrolls it.
-fn license_page() -> (gtk::Box, gtk::ScrolledWindow) {
-    let page = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    page.set_margin_top(8);
-    page.set_valign(gtk::Align::Center);
-    page.set_vexpand(true);
-    page.append(&text(&tr("License"), "cetro-welcome-title"));
-    page.append(&text(&tr("Cetro is source-available software. Take a look before you start."), "cetro-welcome-body"));
+/// What the overview page hands back: the page and the controls the steps need to reach.
+struct Overview {
+    page: gtk::ScrolledWindow,
+    proceed: gtk::Button,
+    enhanced: gtk::Switch,
+}
 
-    let license = gtk::Label::builder().use_markup(true).label(markup(LICENSE)).wrap(true).xalign(0.0).build();
-    license.set_max_width_chars(64);
-    let scroll = gtk::ScrolledWindow::builder()
-        .child(&license)
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .min_content_height(220)
-        .max_content_height(340)
-        .propagate_natural_height(true)
-        .focusable(true)
-        .overlay_scrolling(false)
+fn feature_list(items: &[String]) -> gtk::Box {
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    list.add_css_class("cetro-features");
+    for item in items {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        let mark = gtk::Image::from_icon_name("object-select-symbolic");
+        mark.add_css_class("cetro-welcome-icon");
+        mark.set_valign(gtk::Align::Start);
+        mark.set_margin_top(2);
+        row.append(&mark);
+        let label = gtk::Label::builder().label(item).wrap(true).xalign(0.0).hexpand(true).build();
+        label.set_max_width_chars(36);
+        row.append(&label);
+        list.append(&row);
+    }
+    list
+}
+
+fn card(art: &gtk::DrawingArea, title: &str, tagline: &str, items: &[String]) -> gtk::Box {
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    card.add_css_class("cetro-card");
+    card.set_hexpand(true);
+    art.add_css_class("cetro-art");
+    card.append(art);
+    let heading = gtk::Label::builder().label(title).xalign(0.0).css_classes(["cetro-card-title"]).build();
+    heading.set_accessible_role(gtk::AccessibleRole::Heading);
+    card.append(&heading);
+    card.append(&gtk::Label::builder().label(tagline).wrap(true).xalign(0.0).css_classes(["cetro-card-tagline"]).build());
+    card.append(&feature_list(items));
+    card
+}
+
+/// The first step: what a standard browser has, and what the enhanced one adds. The choice of
+/// the switch is saved at once; the settings change it later.
+fn overview(store: &Rc<Store>) -> Overview {
+    let standard = card(
+        &art::standard(&tr("A browser window loading a page while the blocker removes an ad")),
+        &tr("Standard browser"),
+        &tr("Everything you expect from a browser, ready from the first tab."),
+        &[
+            tr("Runs on the WebKit engine"),
+            tr("Tabs, bookmarks, history and session restore"),
+            tr("Built-in ad and tracker blocker"),
+            tr("Reader mode and password manager"),
+            tr("Downloads, find in page and zoom"),
+        ],
+    );
+
+    let enhanced = card(
+        &art::enhanced(&tr("A video turning into a written summary, with a voice reading aloud")),
+        &tr("Enhanced browser"),
+        &tr("A local AI that works for you while you browse."),
+        &[
+            tr("Ask questions and get answers with cited sources"),
+            tr("Summarize videos from their captions, in a side panel"),
+            tr("Read any page aloud"),
+        ],
+    );
+    enhanced.add_css_class("enhanced");
+
+    // Where the AI lives, and the switch that turns the enhanced features off.
+    let needs = gtk::LinkButton::builder().uri(crate::ai::INSTALL_URL).css_classes(["cetro-needs"]).halign(gtk::Align::Start).build();
+    let needs_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    needs_row.append(&gtk::Label::new(Some(&tr("Needs the Hetairos AI app"))));
+    needs_row.append(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
+    needs.set_child(Some(&needs_row));
+    needs.set_tooltip_text(Some(crate::ai::INSTALL_URL));
+    enhanced.append(&needs);
+
+    let badges = gtk::FlowBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .max_children_per_line(3)
+        .column_spacing(8)
+        .row_spacing(8)
+        .homogeneous(false)
         .build();
-    scroll.add_css_class("cetro-license");
-    scroll_with_keys(&scroll);
-    page.append(&scroll);
-    (page, scroll)
-}
+    for badge in [tr("AI Local"), tr("No tracking"), tr("Fast on a standard PC")] {
+        let label = gtk::Label::builder().label(badge).css_classes(["cetro-badge"]).build();
+        badges.append(&gtk::FlowBoxChild::builder().child(&label).focusable(false).build());
+    }
+    enhanced.append(&badges);
 
-/// Reading the whole text must not need a pointer.
-fn scroll_with_keys(scroll: &gtk::ScrolledWindow) {
-    let keys = gtk::EventControllerKey::new();
-    let view = scroll.downgrade();
-    keys.connect_key_pressed(move |_, key, _, _| {
-        let Some(view) = view.upgrade() else { return glib::Propagation::Proceed };
-        let a = view.vadjustment();
-        let to = match key {
-            gdk::Key::Up => a.value() - a.step_increment(),
-            gdk::Key::Down => a.value() + a.step_increment(),
-            gdk::Key::Page_Up => a.value() - a.page_increment(),
-            gdk::Key::Page_Down | gdk::Key::space => a.value() + a.page_increment(),
-            gdk::Key::Home => a.lower(),
-            gdk::Key::End => a.upper(),
-            _ => return glib::Propagation::Proceed,
-        };
-        a.set_value(to);
-        glib::Propagation::Stop
-    });
-    scroll.add_controller(keys);
-}
+    enhanced.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    let switch_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    let caption = gtk::Label::builder().label(tr("Enable enhanced features")).xalign(0.0).hexpand(true).wrap(true).build();
+    let switch = gtk::Switch::builder().active(store.get().ai_enabled).valign(gtk::Align::Center).build();
+    switch.update_relation(&[gtk::accessible::Relation::LabelledBy(&[caption.upcast_ref()])]);
+    switch_row.append(&caption);
+    switch_row.append(&switch);
+    enhanced.append(&switch_row);
 
-/// The content of the window until the license is accepted, which calls `accepted` once.
-pub fn build(window: &adw::ApplicationWindow, pending: Pending, store: Rc<Store>, accepted: impl Fn() + 'static) -> gtk::Widget {
-    let accepted = Rc::new(accepted);
-    let slides = match pending {
-        Pending::Presentation => slides(),
-        Pending::License => Vec::new(),
+    let dim = {
+        let enhanced = enhanced.clone();
+        move |on: bool| {
+            if on {
+                enhanced.remove_css_class("off");
+            } else {
+                enhanced.add_css_class("off");
+            }
+        }
     };
+    dim(switch.is_active());
+    {
+        let store = store.clone();
+        switch.connect_active_notify(move |s| {
+            store.change(|p| p.ai_enabled = s.is_active());
+            dim(s.is_active());
+        });
+    }
+
+    let plus = gtk::Label::builder().label("+").valign(gtk::Align::Center).css_classes(["cetro-plus"]).build();
+    let cards = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+    cards.set_homogeneous(false);
+    cards.append(&standard);
+    cards.append(&plus);
+    cards.append(&enhanced);
+
+    let proceed = gtk::Button::with_label(&tr("Continue"));
+    proceed.add_css_class("cetro-nav");
+    proceed.add_css_class("suggested-action");
+    proceed.set_halign(gtk::Align::Center);
+
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 16);
+    page.set_valign(gtk::Align::Center);
+    page.append(&text(&tr("What Cetro offers"), "cetro-welcome-title"));
+    page.append(&text(&tr("Pick how you want to browse. You can change it later in Settings."), "cetro-welcome-body"));
+    page.append(&cards);
+    page.append(&proceed);
+    let scroll = gtk::ScrolledWindow::builder()
+        .child(&page)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(false)
+        .vexpand(true)
+        .build();
+    Overview { page: scroll, proceed, enhanced: switch }
+}
+
+/// The content of the window until the presentation ends, which calls `finished` once.
+pub fn build(store: Rc<Store>, finished: impl Fn() + 'static) -> gtk::Widget {
+    let finished = Rc::new(finished);
     let stack = gtk::Stack::builder()
         .transition_type(gtk::StackTransitionType::SlideLeftRight)
         .vexpand(true)
         .build();
-    for (i, slide) in slides.iter().enumerate() {
-        stack.add_named(&slide_page(slide), Some(&i.to_string()));
+
+    // Steps in order: the overview, the slides, and last the search engine.
+    let page = overview(&store);
+    stack.add_named(&page.page, Some("0"));
+    let (proceed, enhanced) = (page.proceed, page.enhanced);
+    let mut count = 1usize;
+    let mut ai_steps: Vec<usize> = Vec::new();
+    for slide in slides() {
+        if slide.ai {
+            ai_steps.push(count);
+        }
+        stack.add_named(&slide_page(&slide), Some(&count.to_string()));
+        count += 1;
     }
-    // The engine is asked once, with the presentation; a changed license does not ask it again.
-    let last = if pending == Pending::Presentation {
-        stack.add_named(&engine_page(&store), Some(&slides.len().to_string()));
-        slides.len() + 1
-    } else {
-        slides.len()
+    let last = count;
+    let engines = engine_page(&store);
+    stack.add_named(&engines, Some(&last.to_string()));
+
+    // Steps that need Hetairos AI are skipped while the enhanced features are off.
+    let ai_on = Rc::new(Cell::new(store.get().ai_enabled));
+    let skipped = {
+        let (ai_on, ai_steps) = (ai_on.clone(), ai_steps.clone());
+        Rc::new(move |step: usize| !ai_on.get() && ai_steps.contains(&step))
     };
-    let (license, scroll) = license_page();
-    stack.add_named(&license, Some(&last.to_string()));
 
     let dots = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     dots.set_halign(gtk::Align::Center);
-    dots.set_visible(last > 0);
-    let marks: Vec<gtk::Box> = (0..=last)
-        .map(|_| {
-            let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-            dot.add_css_class("cetro-dot");
-            dots.append(&dot);
-            dot
-        })
-        .collect();
+    let marks: Rc<Vec<gtk::Box>> = Rc::new(
+        (0..=last)
+            .map(|i| {
+                let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+                dot.add_css_class("cetro-dot");
+                dot.set_visible(!skipped(i));
+                dots.append(&dot);
+                dot
+            })
+            .collect(),
+    );
 
     let button = |label: String| gtk::Button::with_label(&label);
     let back = button(tr("Back"));
     let skip = button(tr("Skip"));
     let next = button(tr("Next"));
-    let quit = button(tr("Quit"));
-    let accept = button(tr("Accept and start"));
-    for b in [&back, &skip, &next, &quit, &accept] {
+    let start = button(tr("Start browsing"));
+    for b in [&back, &skip, &next, &start] {
         b.add_css_class("cetro-nav");
     }
     next.add_css_class("suggested-action");
-    accept.add_css_class("suggested-action");
+    start.add_css_class("suggested-action");
 
     let actions = gtk::CenterBox::new();
-    let left = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    left.append(&skip);
-    left.append(&quit);
+    actions.set_start_widget(Some(&skip));
     let right = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     right.append(&back);
     right.append(&next);
-    right.append(&accept);
-    actions.set_start_widget(Some(&left));
+    right.append(&start);
     actions.set_end_widget(Some(&right));
 
     let column = gtk::Box::new(gtk::Orientation::Vertical, 28);
@@ -215,7 +323,7 @@ pub fn build(window: &adw::ApplicationWindow, pending: Pending, store: Rc<Store>
     column.append(&stack);
     column.append(&dots);
     column.append(&actions);
-    let clamp = adw::Clamp::builder().maximum_size(760).child(&column).build();
+    let clamp = adw::Clamp::builder().maximum_size(980).tightening_threshold(760).child(&column).build();
 
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
@@ -225,17 +333,19 @@ pub fn build(window: &adw::ApplicationWindow, pending: Pending, store: Rc<Store>
     let step = Rc::new(Cell::new(0usize));
     let show: Rc<dyn Fn(usize)> = {
         let (stack, back, skip, next) = (stack.clone(), back.clone(), skip.clone(), next.clone());
-        let (quit, accept, scroll, step) = (quit.clone(), accept.clone(), scroll.clone(), step.clone());
+        let (start, step) = (start.clone(), step.clone());
+        let (marks, skipped, proceed) = (marks.clone(), skipped.clone(), proceed.clone());
         Rc::new(move |to: usize| {
             let to = to.min(last);
             step.set(to);
-            let reading = to == last;
+            let ending = to == last;
+            // The overview has its own button to go on.
+            let overview = to == 0;
             stack.set_visible_child_name(&to.to_string());
             back.set_visible(to > 0);
-            skip.set_visible(!reading);
-            next.set_visible(!reading);
-            quit.set_visible(reading);
-            accept.set_visible(reading);
+            skip.set_visible(!ending);
+            next.set_visible(!ending && !overview);
+            start.set_visible(ending);
             for (i, dot) in marks.iter().enumerate() {
                 if i == to {
                     dot.add_css_class("current");
@@ -243,45 +353,71 @@ pub fn build(window: &adw::ApplicationWindow, pending: Pending, store: Rc<Store>
                     dot.remove_css_class("current");
                 }
             }
+            let hidden = (0..=last).filter(|i| skipped(*i)).count();
+            let before = (0..to).filter(|i| skipped(*i)).count();
             let slide = trf(
                 "Step {step} of {total}",
-                &[("step", &(to + 1).to_string()), ("total", &(last + 1).to_string())],
+                &[("step", &(to + 1 - before).to_string()), ("total", &(last + 1 - hidden).to_string())],
             );
             stack.update_property(&[gtk::accessible::Property::Label(&slide)]);
-            if reading {
-                scroll.grab_focus();
+            if ending {
+                start.grab_focus();
+            } else if overview {
+                proceed.grab_focus();
             } else {
                 next.grab_focus();
             }
         })
     };
+    let forward = {
+        let (show, step, skipped) = (show.clone(), step.clone(), skipped.clone());
+        Rc::new(move || {
+            let mut to = step.get() + 1;
+            while skipped(to) {
+                to += 1;
+            }
+            show(to)
+        })
+    };
     {
-        let (show, step) = (show.clone(), step.clone());
-        back.connect_clicked(move |_| show(step.get().saturating_sub(1)));
+        let (show, step, skipped) = (show.clone(), step.clone(), skipped.clone());
+        back.connect_clicked(move |_| {
+            let mut to = step.get().saturating_sub(1);
+            while to > 0 && skipped(to) {
+                to -= 1;
+            }
+            show(to)
+        });
     }
     {
-        let (show, step) = (show.clone(), step.clone());
-        next.connect_clicked(move |_| show(step.get() + 1));
+        let forward = forward.clone();
+        next.connect_clicked(move |_| forward());
+    }
+    {
+        let forward = forward.clone();
+        proceed.connect_clicked(move |_| forward());
+    }
+    {
+        // Turning the AI off takes its steps out of the way, and out of the dots.
+        let (ai_on, marks, steps) = (ai_on.clone(), marks.clone(), ai_steps.clone());
+        enhanced.connect_active_notify(move |s| {
+            ai_on.set(s.is_active());
+            for i in &steps {
+                marks[*i].set_visible(s.is_active());
+            }
+        });
     }
     {
         let show = show.clone();
         skip.connect_clicked(move |_| show(last));
     }
-    {
-        let window = window.downgrade();
-        quit.connect_clicked(move |_| {
-            if let Some(window) = window.upgrade() {
-                window.close();
-            }
-        });
-    }
-    accept.connect_clicked(move |button| {
+    start.connect_clicked(move |button| {
         button.set_sensitive(false);
         // Replacing the content destroys this button: not from inside its own signal.
         glib::idle_add_local_once(glib::clone!(
             #[strong]
-            accepted,
-            move || accepted()
+            finished,
+            move || finished()
         ));
     });
     // Once the window is up, so that the focus sticks.
