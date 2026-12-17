@@ -44,6 +44,12 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.0" date="2026-12-16" type="development">
+      <description>
+        <p>Alpha: summarize YouTube videos from their captions in a side panel, a new welcome overview with a switch for the AI features, and Cetro is now free software under the GPL-3.0-or-later.</p>
+        <p xml:lang="es">Alfa: resume videos de YouTube a partir de sus subtítulos en un panel lateral, una nueva pantalla de bienvenida con un interruptor para las funciones de IA, y Cetro pasa a ser software libre bajo GPL-3.0-or-later.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-10" type="development">
       <description>
         <p>Alpha: choose your search engine. The AI search now uses Google by default, with SearXNG as a fallback.</p>
