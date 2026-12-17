@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-16 03:23-0500\n"
+"POT-Creation-Date: 2026-12-17 00:01-0500\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -167,7 +167,7 @@ msgstr ""
 "No se encontraron subtítulos. Activa los subtítulos (CC) del video e "
 "inténtalo de nuevo."
 
-#: src/ai/video.rs:258 src/tabs/tab.rs:227
+#: src/ai/video.rs:258 src/tabs/tab.rs:229
 msgid "Video summary"
 msgstr "Resumen del video"
 
@@ -725,52 +725,52 @@ msgstr "No se puede deshacer."
 msgid "Library"
 msgstr "Biblioteca"
 
-#: src/main.rs:119
-msgid "New tab (Ctrl+T)"
-msgstr "Nueva pestaña (Ctrl+T)"
+#: src/main.rs:126
+msgid "Show or hide the tabs (F9)"
+msgstr "Mostrar u ocultar las pestañas (F9)"
 
-#: src/main.rs:127 src/tabs/manager.rs:1256
+#: src/main.rs:137 src/tabs/manager.rs:1262
 msgid "Bookmarks"
 msgstr "Marcadores"
 
-#: src/main.rs:128 src/tabs/manager.rs:1280
+#: src/main.rs:138 src/tabs/manager.rs:1286
 msgid "History"
 msgstr "Historial"
 
-#: src/main.rs:129
+#: src/main.rs:139
 msgid "Reopen closed tab"
 msgstr "Reabrir pestaña cerrada"
 
-#: src/main.rs:130 src/tabs/manager.rs:1217
+#: src/main.rs:140 src/tabs/manager.rs:1223
 msgid "Passwords"
 msgstr "Contraseñas"
 
-#: src/main.rs:131
+#: src/main.rs:141
 msgid "Forget this site's permissions"
 msgstr "Olvidar los permisos de este sitio"
 
-#: src/main.rs:132 src/settings/ui.rs:18
+#: src/main.rs:142 src/settings/ui.rs:18
 msgid "Settings"
 msgstr "Ajustes"
 
-#: src/main.rs:134
+#: src/main.rs:144
 msgid "Menu"
 msgstr "Menú"
 
-#: src/main.rs:361
+#: src/main.rs:378
 msgid "Quit and cancel the downloads?"
 msgstr "¿Salir y cancelar las descargas?"
 
-#: src/main.rs:362
+#: src/main.rs:379
 #, rust-format
 msgid "Downloads in progress: {n}."
 msgstr "Descargas en curso: {n}."
 
-#: src/main.rs:363
+#: src/main.rs:380
 msgid "Keep downloading"
 msgstr "Seguir descargando"
 
-#: src/main.rs:363
+#: src/main.rs:380
 msgid "Quit"
 msgstr "Salir"
 
@@ -1095,6 +1095,19 @@ msgstr "Canal"
 msgid "License"
 msgstr "Licencia"
 
+#: src/sidebar.rs:31
+msgid "Close tab"
+msgstr "Cerrar pestaña"
+
+#: src/sidebar.rs:118
+msgid "New tab (Ctrl+T)"
+msgstr "Nueva pestaña (Ctrl+T)"
+
+#: src/sidebar.rs:122 src/tabs/manager.rs:250 src/tabs/manager.rs:1503
+#: src/tabs/tab.rs:212 src/tabs/tab.rs:452
+msgid "New tab"
+msgstr "Nueva pestaña"
+
 #: src/speech/mod.rs:58
 msgid "Hetairos AI is not installed or could not be started."
 msgstr "Hetairos AI no está instalado o no se pudo iniciar."
@@ -1138,11 +1151,6 @@ msgstr "Detener la lectura"
 msgid "Read aloud (uses Hetairos AI)"
 msgstr "Leer en voz alta (usa Hetairos AI)"
 
-#: src/tabs/manager.rs:250 src/tabs/manager.rs:1497 src/tabs/tab.rs:210
-#: src/tabs/tab.rs:443
-msgid "New tab"
-msgstr "Nueva pestaña"
-
 #: src/tabs/manager.rs:383
 msgid "Getting search instances from searx.space…"
 msgstr "Obteniendo instancias de búsqueda de searx.space…"
@@ -1159,104 +1167,104 @@ msgstr "Pulsa Intro en la barra de búsqueda para reintentar."
 msgid "Web search"
 msgstr "Búsqueda"
 
-#: src/tabs/manager.rs:1222
+#: src/tabs/manager.rs:1228
 msgid "(no username)"
 msgstr "(sin usuario)"
 
-#: src/tabs/manager.rs:1223
+#: src/tabs/manager.rs:1229
 msgid "click to copy the password"
 msgstr "clic para copiar la contraseña"
 
-#: src/tabs/manager.rs:1227
+#: src/tabs/manager.rs:1233
 msgid "Never save"
 msgstr "No guardar nunca"
 
-#: src/tabs/manager.rs:1290
+#: src/tabs/manager.rs:1296
 msgid "Clear all history"
 msgstr "Borrar todo el historial"
 
-#: src/tabs/manager.rs:1563
+#: src/tabs/manager.rs:1570
 msgid "Untitled"
 msgstr "Sin título"
 
-#: src/tabs/manager.rs:1722
+#: src/tabs/manager.rs:1729
 msgid "Could not open the page"
 msgstr "No se pudo abrir la página"
 
-#: src/tabs/manager.rs:1728
+#: src/tabs/manager.rs:1735
 msgid "The connection is not secure"
 msgstr "La conexión no es segura"
 
-#: src/tabs/manager.rs:1730
+#: src/tabs/manager.rs:1737
 #, rust-format
 msgid "The site's certificate {problems}. Nothing has been sent."
 msgstr "El certificado del sitio {problems}. No se ha enviado nada."
 
-#: src/tabs/manager.rs:1740
+#: src/tabs/manager.rs:1747
 msgid "The page was using too much memory."
 msgstr "La página usaba demasiada memoria."
 
-#: src/tabs/manager.rs:1741
+#: src/tabs/manager.rs:1748
 msgid "The process showing the page has closed."
 msgstr "El proceso que mostraba la página se ha cerrado."
 
-#: src/tabs/manager.rs:1744
+#: src/tabs/manager.rs:1751
 msgid "The page has crashed"
 msgstr "La página ha fallado"
 
-#: src/tabs/tab.rs:119
+#: src/tabs/tab.rs:121
 msgid "Ask anything you want to know"
 msgstr "Pregunta lo que quieras saber"
 
-#: src/tabs/tab.rs:121
+#: src/tabs/tab.rs:123
 msgid "Ask"
 msgstr "Preguntar"
 
-#: src/tabs/tab.rs:133
+#: src/tabs/tab.rs:135
 msgid "Reader mode (text only)"
 msgstr "Modo lectura (solo texto)"
 
-#: src/tabs/tab.rs:136
+#: src/tabs/tab.rs:138
 msgid "Summarize this video with AI"
 msgstr "Resumir este video con IA"
 
-#: src/tabs/tab.rs:137
+#: src/tabs/tab.rs:139
 msgid "Back (Alt+←)"
 msgstr "Atrás (Alt+←)"
 
-#: src/tabs/tab.rs:138
+#: src/tabs/tab.rs:140
 msgid "Forward (Alt+→)"
 msgstr "Adelante (Alt+→)"
 
-#: src/tabs/tab.rs:139 src/tabs/tab.rs:388
+#: src/tabs/tab.rs:141 src/tabs/tab.rs:397
 msgid "Reload (Ctrl+R)"
 msgstr "Recargar (Ctrl+R)"
 
-#: src/tabs/tab.rs:141
+#: src/tabs/tab.rs:143
 msgid "Add or remove bookmark (Ctrl+D)"
 msgstr "Añadir o quitar marcador (Ctrl+D)"
 
-#: src/tabs/tab.rs:143
+#: src/tabs/tab.rs:145
 msgid "Fill in a saved password"
 msgstr "Rellenar una contraseña guardada"
 
-#: src/tabs/tab.rs:148
+#: src/tabs/tab.rs:150
 msgid "Search the web or type an address"
 msgstr "Buscar en la web o escribir una dirección"
 
-#: src/tabs/tab.rs:157
+#: src/tabs/tab.rs:159
 msgid "Reset zoom (Ctrl+0)"
 msgstr "Restablecer el zoom (Ctrl+0)"
 
-#: src/tabs/tab.rs:180
+#: src/tabs/tab.rs:182
 msgid "local ai · hetairos · answers with sources"
 msgstr "ia local · hetairos · respuestas con fuentes"
 
-#: src/tabs/tab.rs:224
+#: src/tabs/tab.rs:226
 msgid "Close"
 msgstr "Cerrar"
 
-#: src/tabs/tab.rs:386
+#: src/tabs/tab.rs:395
 msgid "Stop"
 msgstr "Detener"
 

@@ -99,6 +99,8 @@ pub struct Tab {
     side_view: RefCell<Option<WebView>>,
     /// Whether the page has a video to summarize; the button only shows then.
     video_page: Cell<bool>,
+    /// Whether the page is the reader view: reading aloud is only offered there.
+    reading: Cell<bool>,
     /// Whether the features that need Hetairos AI are on; off hides their controls.
     ai_enabled: Cell<bool>,
     /// Address of the page the panel talks about: it closes when the tab goes to another.
@@ -270,6 +272,7 @@ impl Tab {
             side_close,
             side_view: RefCell::new(None),
             video_page: Cell::new(false),
+            reading: Cell::new(false),
             ai_enabled: Cell::new(true),
             panel_page: RefCell::new(String::new()),
             row,
@@ -305,9 +308,15 @@ impl Tab {
         for b in [&self.back, &self.forward, &self.reload, &self.star, &self.reader] {
             b.set_visible(!hero);
         }
-        self.speak.set_visible(!hero && ai);
+        self.speak.set_visible(!hero && ai && self.reading.get());
         self.summarize.set_visible(!hero && ai && self.video_page.get());
         self.row.set_visible(!hero);
+    }
+
+    /// Marks whether the page is the reader view, which is the only place to read aloud.
+    pub fn set_reading(&self, reading: bool) {
+        self.reading.set(reading);
+        self.speak.set_visible(reading && self.ai_enabled.get() && self.row.is_visible());
     }
 
     /// Shows the summary button only on pages with a video to summarize.

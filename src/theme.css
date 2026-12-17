@@ -32,8 +32,105 @@ popover {
   font-family: "IBM Plex Sans", sans-serif;
 }
 
-tabbar tab:selected {
-  box-shadow: inset 0 -2px var(--cetro-accent);
+/* ---- Window chrome and vertical tab rail ---- */
+
+headerbar.cetro-chrome {
+  min-height: 40px;
+  background-color: var(--cetro-bg);
+  box-shadow: none;
+}
+
+.cetro-rail-frame {
+  background-color: var(--cetro-sunken);
+  border-right: 1px solid var(--cetro-line);
+}
+
+.cetro-rail-frame headerbar {
+  background-color: var(--cetro-sunken);
+}
+
+.cetro-rail {
+  padding: 4px 8px 8px;
+}
+
+.cetro-rail-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  color: var(--cetro-strong);
+}
+
+.cetro-rail button.cetro-new-tab {
+  min-height: 36px;
+  padding: 0 10px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  color: var(--cetro-muted);
+  border: 1px dashed var(--cetro-line);
+}
+
+.cetro-rail button.cetro-new-tab:hover {
+  color: var(--cetro-accent);
+  border-color: rgba(61, 240, 138, 0.55);
+  background-color: rgba(61, 240, 138, 0.06);
+}
+
+listview.cetro-tabs {
+  background: none;
+}
+
+listview.cetro-tabs > row {
+  margin: 1px 0;
+  padding: 0;
+  border-radius: 10px;
+  background: none;
+}
+
+listview.cetro-tabs > row:hover {
+  background-color: rgba(240, 246, 252, 0.05);
+}
+
+listview.cetro-tabs > row:selected {
+  background-color: var(--cetro-raised);
+  box-shadow: inset 0 0 0 1px var(--cetro-line);
+}
+
+.cetro-tab {
+  min-height: 36px;
+  padding: 0 6px 0 10px;
+  color: var(--cetro-muted);
+  font-size: 14px;
+}
+
+row:selected .cetro-tab {
+  color: var(--cetro-strong);
+}
+
+.cetro-tab-lead {
+  min-width: 16px;
+}
+
+.cetro-tab-close {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  opacity: 0;
+}
+
+row:hover .cetro-tab-close,
+row:selected .cetro-tab-close {
+  opacity: 1;
+}
+
+.cetro-tab-attention {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 4px;
+  background-color: var(--cetro-accent);
+}
+
+.cetro-tab-indicator {
+  color: var(--cetro-accent);
 }
 
 /* ---- Empty tab: mark, question box, address ---- */

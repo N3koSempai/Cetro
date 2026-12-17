@@ -14,6 +14,7 @@ mod search;
 mod selftest;
 mod session;
 mod settings;
+mod sidebar;
 mod speech;
 mod suggest;
 mod tabs;
@@ -113,13 +114,22 @@ fn start(app: &adw::Application, address: Option<String>) -> Rc<Instance> {
 fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addresses: Vec<String>) -> Rc<TabManager> {
     let window = window.clone();
     let tab_view = adw::TabView::new();
-    let tab_bar = adw::TabBar::builder().view(&tab_view).autohide(false).build();
-
-    let new_tab_btn = gtk::Button::from_icon_name("tab-new-symbolic");
-    new_tab_btn.set_tooltip_text(Some(&tr("New tab (Ctrl+T)")));
-    new_tab_btn.set_action_name(Some("win.new-tab"));
-    let header = adw::HeaderBar::new();
-    header.pack_start(&new_tab_btn);
+    let split = adw::OverlaySplitView::builder()
+        .sidebar(&sidebar::build(&tab_view))
+        .sidebar_width_fraction(0.2)
+        .min_sidebar_width(220.0)
+        .max_sidebar_width(300.0)
+        .show_sidebar(true)
+        .build();
+    let toggle = gtk::ToggleButton::builder()
+        .icon_name("sidebar-show-symbolic")
+        .tooltip_text(tr("Show or hide the tabs (F9)"))
+        .active(true)
+        .build();
+    toggle.add_css_class("flat");
+    split.bind_property("show-sidebar", &toggle, "active").bidirectional().sync_create().build();
+    let header = adw::HeaderBar::builder().show_title(false).show_start_title_buttons(false).css_classes(["cetro-chrome"]).build();
+    header.pack_start(&toggle);
 
     let mgr: Rc<TabManager> = TabManager::new(tab_view.clone());
     let downloads_btn = downloads::ui::button(mgr.downloads.clone());
@@ -140,15 +150,18 @@ fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addres
     let stack = gtk::Stack::new();
     stack.add_named(&mgr.home().root, Some("home"));
     stack.add_named(&tab_view, Some("tabs"));
-    tab_bar.set_visible(false);
 
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
-    toolbar.add_top_bar(&tab_bar);
     toolbar.add_top_bar(&mgr.passwords.bar);
     toolbar.set_content(Some(&stack));
+    split.set_content(Some(&toolbar));
+    // On a narrow window the rail floats over the page instead of taking its width.
+    let narrow = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 720sp").expect("valid condition"));
+    narrow.add_setter(&split, "collapsed", Some(&true.to_value()));
+    window.add_breakpoint(narrow);
 
-    window.set_content(Some(&toolbar));
+    window.set_content(Some(&split));
     mgr.downloads.set_parent(&window);
     // Before the confirmation below, which can stop the signal.
     {
@@ -161,10 +174,9 @@ fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addres
     confirm_close_while_downloading(&window, mgr.downloads.clone());
 
     {
-        let (bar, stack, m) = (tab_bar.clone(), stack.clone(), Rc::downgrade(&mgr));
+        let (stack, m) = (stack.clone(), Rc::downgrade(&mgr));
         tab_view.connect_notify_local(Some("n-pages"), move |tv, _| {
             let empty = tv.n_pages() == 0;
-            bar.set_visible(!empty);
             stack.set_visible_child_name(if empty { "home" } else { "tabs" });
             if empty {
                 if let Some(m) = m.upgrade() {
@@ -228,6 +240,11 @@ fn build_browser(app: &adw::Application, window: &adw::ApplicationWindow, addres
             }),
         );
     }
+    {
+        let split = split.clone();
+        add("sidebar", Box::new(move || split.set_show_sidebar(!split.shows_sidebar())));
+    }
+    app.set_accels_for_action("win.sidebar", &["F9"]);
     {
         let button = downloads_btn.clone();
         add("downloads", Box::new(move || button.popup()));

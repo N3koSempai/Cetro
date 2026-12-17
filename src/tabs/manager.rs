@@ -794,8 +794,14 @@ impl TabManager {
         let Some(wv) = tab.webview() else { return };
         let Some(uri) = wv.uri().map(|u| u.to_string()) else { return };
         if uri == reader::PAGE {
-            // La página original es la entrada anterior del historial.
-            wv.go_back();
+            // The address bar still holds the page being read; going back in the history is not
+            // reliable, since the reader page may have replaced its entry.
+            let original = tab.url_entry.text().to_string();
+            if original.is_empty() {
+                wv.go_back();
+            } else {
+                wv.load_uri(&original);
+            }
             return;
         }
         if !is_restorable(&uri) || uri.starts_with("file://") {
@@ -1540,6 +1546,7 @@ impl TabManager {
                     if uri != SEARCH_PAGE && uri != reader::PAGE {
                         t.set_address(&uri);
                     }
+                    t.set_reading(uri == reader::PAGE);
                     t.show_bookmarked(m.places.is_bookmarked(&uri));
                     t.set_video_page(crate::ai::is_video_page(&uri));
                     // The summary is of one video: it closes when the tab goes to another page.

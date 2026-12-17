@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cetro-browser\n"
 "Report-Msgid-Bugs-To: https://github.com/N3koSempai/Cetro/issues\n"
-"POT-Creation-Date: 2026-12-16 03:23-0500\n"
+"POT-Creation-Date: 2026-12-17 00:01-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -165,7 +165,7 @@ msgid ""
 "again."
 msgstr ""
 
-#: src/ai/video.rs:258 src/tabs/tab.rs:227
+#: src/ai/video.rs:258 src/tabs/tab.rs:229
 msgid "Video summary"
 msgstr ""
 
@@ -722,52 +722,52 @@ msgstr ""
 msgid "Library"
 msgstr ""
 
-#: src/main.rs:119
-msgid "New tab (Ctrl+T)"
+#: src/main.rs:126
+msgid "Show or hide the tabs (F9)"
 msgstr ""
 
-#: src/main.rs:127 src/tabs/manager.rs:1256
+#: src/main.rs:137 src/tabs/manager.rs:1262
 msgid "Bookmarks"
 msgstr ""
 
-#: src/main.rs:128 src/tabs/manager.rs:1280
+#: src/main.rs:138 src/tabs/manager.rs:1286
 msgid "History"
 msgstr ""
 
-#: src/main.rs:129
+#: src/main.rs:139
 msgid "Reopen closed tab"
 msgstr ""
 
-#: src/main.rs:130 src/tabs/manager.rs:1217
+#: src/main.rs:140 src/tabs/manager.rs:1223
 msgid "Passwords"
 msgstr ""
 
-#: src/main.rs:131
+#: src/main.rs:141
 msgid "Forget this site's permissions"
 msgstr ""
 
-#: src/main.rs:132 src/settings/ui.rs:18
+#: src/main.rs:142 src/settings/ui.rs:18
 msgid "Settings"
 msgstr ""
 
-#: src/main.rs:134
+#: src/main.rs:144
 msgid "Menu"
 msgstr ""
 
-#: src/main.rs:361
+#: src/main.rs:378
 msgid "Quit and cancel the downloads?"
 msgstr ""
 
-#: src/main.rs:362
+#: src/main.rs:379
 #, rust-format
 msgid "Downloads in progress: {n}."
 msgstr ""
 
-#: src/main.rs:363
+#: src/main.rs:380
 msgid "Keep downloading"
 msgstr ""
 
-#: src/main.rs:363
+#: src/main.rs:380
 msgid "Quit"
 msgstr ""
 
@@ -1084,6 +1084,19 @@ msgstr ""
 msgid "License"
 msgstr ""
 
+#: src/sidebar.rs:31
+msgid "Close tab"
+msgstr ""
+
+#: src/sidebar.rs:118
+msgid "New tab (Ctrl+T)"
+msgstr ""
+
+#: src/sidebar.rs:122 src/tabs/manager.rs:250 src/tabs/manager.rs:1503
+#: src/tabs/tab.rs:212 src/tabs/tab.rs:452
+msgid "New tab"
+msgstr ""
+
 #: src/speech/mod.rs:58
 msgid "Hetairos AI is not installed or could not be started."
 msgstr ""
@@ -1126,11 +1139,6 @@ msgstr ""
 msgid "Read aloud (uses Hetairos AI)"
 msgstr ""
 
-#: src/tabs/manager.rs:250 src/tabs/manager.rs:1497 src/tabs/tab.rs:210
-#: src/tabs/tab.rs:443
-msgid "New tab"
-msgstr ""
-
 #: src/tabs/manager.rs:383
 msgid "Getting search instances from searx.space…"
 msgstr ""
@@ -1147,104 +1155,104 @@ msgstr ""
 msgid "Web search"
 msgstr ""
 
-#: src/tabs/manager.rs:1222
+#: src/tabs/manager.rs:1228
 msgid "(no username)"
 msgstr ""
 
-#: src/tabs/manager.rs:1223
+#: src/tabs/manager.rs:1229
 msgid "click to copy the password"
 msgstr ""
 
-#: src/tabs/manager.rs:1227
+#: src/tabs/manager.rs:1233
 msgid "Never save"
 msgstr ""
 
-#: src/tabs/manager.rs:1290
+#: src/tabs/manager.rs:1296
 msgid "Clear all history"
 msgstr ""
 
-#: src/tabs/manager.rs:1563
+#: src/tabs/manager.rs:1570
 msgid "Untitled"
 msgstr ""
 
-#: src/tabs/manager.rs:1722
+#: src/tabs/manager.rs:1729
 msgid "Could not open the page"
 msgstr ""
 
-#: src/tabs/manager.rs:1728
+#: src/tabs/manager.rs:1735
 msgid "The connection is not secure"
 msgstr ""
 
-#: src/tabs/manager.rs:1730
+#: src/tabs/manager.rs:1737
 #, rust-format
 msgid "The site's certificate {problems}. Nothing has been sent."
 msgstr ""
 
-#: src/tabs/manager.rs:1740
+#: src/tabs/manager.rs:1747
 msgid "The page was using too much memory."
 msgstr ""
 
-#: src/tabs/manager.rs:1741
+#: src/tabs/manager.rs:1748
 msgid "The process showing the page has closed."
 msgstr ""
 
-#: src/tabs/manager.rs:1744
+#: src/tabs/manager.rs:1751
 msgid "The page has crashed"
 msgstr ""
 
-#: src/tabs/tab.rs:119
+#: src/tabs/tab.rs:121
 msgid "Ask anything you want to know"
 msgstr ""
 
-#: src/tabs/tab.rs:121
+#: src/tabs/tab.rs:123
 msgid "Ask"
 msgstr ""
 
-#: src/tabs/tab.rs:133
+#: src/tabs/tab.rs:135
 msgid "Reader mode (text only)"
 msgstr ""
 
-#: src/tabs/tab.rs:136
+#: src/tabs/tab.rs:138
 msgid "Summarize this video with AI"
 msgstr ""
 
-#: src/tabs/tab.rs:137
+#: src/tabs/tab.rs:139
 msgid "Back (Alt+←)"
 msgstr ""
 
-#: src/tabs/tab.rs:138
+#: src/tabs/tab.rs:140
 msgid "Forward (Alt+→)"
 msgstr ""
 
-#: src/tabs/tab.rs:139 src/tabs/tab.rs:388
+#: src/tabs/tab.rs:141 src/tabs/tab.rs:397
 msgid "Reload (Ctrl+R)"
 msgstr ""
 
-#: src/tabs/tab.rs:141
+#: src/tabs/tab.rs:143
 msgid "Add or remove bookmark (Ctrl+D)"
 msgstr ""
 
-#: src/tabs/tab.rs:143
+#: src/tabs/tab.rs:145
 msgid "Fill in a saved password"
 msgstr ""
 
-#: src/tabs/tab.rs:148
+#: src/tabs/tab.rs:150
 msgid "Search the web or type an address"
 msgstr ""
 
-#: src/tabs/tab.rs:157
+#: src/tabs/tab.rs:159
 msgid "Reset zoom (Ctrl+0)"
 msgstr ""
 
-#: src/tabs/tab.rs:180
+#: src/tabs/tab.rs:182
 msgid "local ai · hetairos · answers with sources"
 msgstr ""
 
-#: src/tabs/tab.rs:224
+#: src/tabs/tab.rs:226
 msgid "Close"
 msgstr ""
 
-#: src/tabs/tab.rs:386
+#: src/tabs/tab.rs:395
 msgid "Stop"
 msgstr ""
 
