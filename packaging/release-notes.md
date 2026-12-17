@@ -1,16 +1,15 @@
-**Alpha release.** Summarize YouTube videos, a new welcome overview, a switch to turn the AI features off, and a new license. Expect some rough edges.
+**Cetro 1.0.0, the first stable release.**
 
 ### What's new
-- **Summarize YouTube videos.** Cetro reads the video's captions and shows a summary and notes in a side panel. It needs the Hetairos AI app and a video that has captions.
-- **A new welcome overview.** The first screen explains the standard browser and the enhanced one, with animations, and links to Hetairos AI on Flathub.
-- **A switch for the AI.** Turn the AI features on or off from the welcome or from Settings. When it is off, the empty tab has no AI box, and read aloud and video summary are hidden.
-
-### Changed: Cetro is now free software
-Cetro is now licensed under the **GNU GPL, version 3 or later**. It no longer asks you to accept a license on first start; the welcome ends with **Start browsing**.
+- **Vertical tabs.** The tabs now live in a rail down the left side, with the favicon, a spinner while a page loads, an audio indicator and a close button. A tab changes only when you click it. Show or hide the rail with **F9**; on a narrow window it floats over the page.
+- **A lighter window.** A compact header, a "New tab" row in the rail, and the window buttons placed on the side your desktop asks for.
+- **Leave reader mode with a second click.** The reader button now takes you back to the original page.
+- **Read aloud lives in reader mode.** The button only shows there, where the text is clean.
 
 ### Install or update
 Download the file for your computer below and run the matching command:
 ```
-flatpak install --user Cetro-0.7.0-x86_64.flatpak    # Intel / AMD
-flatpak install --user Cetro-0.7.0-aarch64.flatpak   # ARM 64-bit
+flatpak install --user Cetro-1.0.0-x86_64.flatpak    # Intel / AMD
+flatpak install --user Cetro-1.0.0-aarch64.flatpak   # ARM 64-bit
 ```
+Check a download with `sha256sum -c SHA256SUMS.txt`.

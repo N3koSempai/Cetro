@@ -111,6 +111,10 @@ jobs:
           pattern: flatpak-*
           merge-multiple: true
 
+      # SHA-256 of every bundle, so downloads can be verified (sha256sum -c).
+      - name: Generate SHA256SUMS.txt
+        run: sha256sum Cetro-*.flatpak > SHA256SUMS.txt && cat SHA256SUMS.txt
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:
@@ -119,6 +123,8 @@ jobs:
           name: Release v${{ needs.check-release.outputs.version }}
           draft: false
           body_path: packaging/release-notes.md
-          # Alpha: set to false for the first stable release.
-          prerelease: true
-          files: Cetro-*.flatpak
+          # Stable since 1.0.0.
+          prerelease: false
+          files: |
+            Cetro-*.flatpak
+            SHA256SUMS.txt
